@@ -5,12 +5,18 @@
  */
 export function toNumericMarkers(answer: string, order: number[]): string {
   const index = new Map(order.map((n, i) => [n, i + 1]))
-  return answer.replace(/(\s*)((?:\[\s*S\d+(?:\s*,\s*S\d+)*\s*\]\s*)+)/g, (_m, lead: string, group: string) => {
+  const marked = answer.replace(/(\s*)((?:\[\s*S\d+(?:\s*,\s*S\d+)*\s*\]\s*)+)/g, (_m, lead: string, group: string) => {
     const seen = new Set<number>()
     for (const tag of group.matchAll(/S(\d+)/g)) {
       const n = index.get(Number(tag[1]))
       if (n) seen.add(n)
     }
     return seen.size ? lead + [...seen].sort((a, b) => a - b).map(n => `[${n}]`).join('') + (/\s$/.test(group) ? ' ' : '') : /\s$/.test(group) ? ' ' : ''
+  })
+  // Models also write bare tags (S2), e.g. alone in a table cell. Known tags become [n]; unknown 1-2 digit tags are dropped; longer tokens such as S1000 are left alone.
+  return marked.replace(/(\s*)\bS(\d+)\b/g, (m, lead: string, n: string) => {
+    const i = index.get(Number(n))
+    if (i) return `${lead}[${i}]`
+    return n.length <= 2 ? (/\|/.test(lead) ? lead : '') : m
   })
 }

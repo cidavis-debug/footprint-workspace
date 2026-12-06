@@ -13,6 +13,14 @@ describe('toNumericMarkers', () => {
     expect(toNumericMarkers('Value is 5 [S9].', [1])).toBe('Value is 5.')
     expect(toNumericMarkers('Value [S1] and 5 [S9]', [1])).toBe('Value [1] and 5')
   })
+  it('numbers bare tags, including in table cells', () => {
+    expect(toNumericMarkers('| Source | Says |\n|---|---|\n| S4 | 1 Mbit/s |\n| S2 | 500 kbit/s |', [2, 4])).toBe('| Source | Says |\n|---|---|\n| [2] | 1 Mbit/s |\n| [1] | 500 kbit/s |')
+    expect(toNumericMarkers('Mixed [S1] and S2, also [S1, S2].', [1, 2])).toBe('Mixed [1] and [2], also [1][2].')
+  })
+  it('drops unknown short tags but leaves other words alone', () => {
+    expect(toNumericMarkers('Value 5 S9 here', [1])).toBe('Value 5 here')
+    expect(toNumericMarkers('Part S1000 runs at 5 V and 12 V', [1])).toBe('Part S1000 runs at 5 V and 12 V')
+  })
   it('dedupes repeated sources in one group', () => {
     expect(toNumericMarkers('x [S2, S2]', [2])).toBe('x [1]')
   })
@@ -27,6 +35,10 @@ describe('ChatMarkdown', () => {
     expect(screen.getByText('24 V').tagName).toBe('STRONG')
     fireEvent.click(screen.getByRole('button', { name: 'Open source 2' }))
     expect(onCite).toHaveBeenCalledWith(2)
+  })
+  it('renders chips inside table cells', () => {
+    render(<ChatMarkdown citationCount={2} onCite={() => {}} text={['| Source | Says |', '|---|---|', '| [2] | **1 Mbit/s** |'].join('\n')} />)
+    expect(screen.getByRole('button', { name: 'Open source 2' }).closest('td')).toBeTruthy()
   })
   it('renders tables and leaves out-of-range markers as text', () => {
     const { container } = render(<ChatMarkdown citationCount={1} onCite={() => {}} text={'| Source | Says |\n|---|---|\n| Req [1] | **24 V** |\n| Old [7] | 12 V |'} />)
