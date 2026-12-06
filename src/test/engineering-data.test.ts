@@ -35,4 +35,11 @@ describe('Engineering attention feed', () => {
     expect(prompt).toContain('"open_alerts":[]')
     expect(prompt).toContain('"text":null')
   })
+  it('asks for concise Markdown with tag-only citations', () => {
+    const prompt = engineeringPrompt([source('a', 'ready')], claims, alerts, 'Question')
+    expect(prompt).toContain('FORMAT (the answer field is Markdown)')
+    expect(prompt).toContain('Never write a source title')
+    expect(prompt).toContain('Confidence: High|Medium|Low')
+    expect(prompt).not.toContain('plain headings without markdown')
+  })
 })

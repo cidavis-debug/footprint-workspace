@@ -3,6 +3,7 @@ import { z } from 'zod'
 import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware'
 import { findQuote, locateQuote, type Passage } from './quote-locate'
 import { geminiEndpoint, geminiModel } from './gemini-model'
+import { toNumericMarkers } from './citation-markers'
 import { engineeringPrompt, sourceText, type EngineeringAlert, type EngineeringClaim, type EngineeringSource } from './engineering-data'
 
 export type Citation = { id: string; title: string; kind: 'file' | 'link'; url: string | null; quote: string; location?: string | null; passage?: Passage | null }
@@ -78,7 +79,7 @@ export const askFootprint = createServerFn({ method: 'POST' })
       seen.add(s.id)
       citations.push({ id: s.id, title: s.title, kind: s.source_type === 'file' ? 'file' : 'link', url: s.url, quote: '' })
     }
-    const answer = parsed.answer.replace(/\s*\[?S\d+\]?(,\s*\[?S\d+\]?)*/g, (m) => m.replace(/S(\d+)/g, (_, n) => list[Number(n) - 1]?.title ?? `S${n}`))
+    const answer = toNumericMarkers(parsed.answer, citations.map(c => list.findIndex(x => x.id === c.id) + 1))
 
     // Continue an existing conversation in this workspace (RLS + workspace filter), otherwise start a new one.
     let conversationId: string | null = null, historyError: string | undefined
