@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Button, Input } from '@/design-system/apple-inspired-bec754'
 import { ArrowUp, ChevronRight, Copy, Ellipsis, Eye, FilePlus2, FileText, History, Link2, Paperclip, Plus, RotateCw, Search, SlidersHorizontal, Sparkles, SquarePen, Square, Trash2, X } from 'lucide-react'
 import { entryReady } from '@/components/app/entry'
+import { partialTextFooter } from '@/lib/chat-partial'
 import { ACCEPT_ATTR, extractText, isSupported, ExtractError } from '@/lib/extract-text'
 import { historyDate, pairMessages, type ConversationSummary } from '@/lib/conversation-history'
 import { classifyUpload, sha256Hex, storedVersion } from '@/lib/upload-dedupe'
@@ -73,7 +74,7 @@ function Workspace() {
   const [busy, setBusy] = useState(false)
   const [batch, setBatch] = useState<{ name: string; state: BatchState }[]>([])
   const [collectionName, setCollectionName] = useState('')
-  const [thread, setThread] = useState<{ question: string; answer: string; citations: Citation[]; pending: boolean }[]>([])
+  const [thread, setThread] = useState<{ question: string; answer: string; citations: Citation[]; pending: boolean; partial?: string | null }[]>([])
   const [asking, setAsking] = useState(false)
   const [conversationId, setConversationId] = useState<string | null>(null)
   const [conversations, setConversations] = useState<ConversationSummary[]>([])
@@ -187,7 +188,11 @@ function Workspace() {
       if (run !== requestId.current) return
       if (currentWorkspace.current !== askedWorkspace) { setAsking(false); return }
       if (r.error) { setNotice(r.error); setThread(t => t.slice(0, -1)) }
-      else { setThread(t => [...t.slice(0, -1), { question, answer: r.answer, citations: r.citations, pending: false }]); if (r.conversationId) setConversationId(r.conversationId); if (r.historyError) setNotice(`Answered, but it could not be saved to history: ${r.historyError}`) }
+      else {
+        const { data: metaRows } = await supabase.from('sources').select('metadata').eq('workspace_id', askedWorkspace).limit(1000)
+        const partial = partialTextFooter(metaRows ?? [])
+        if (run !== requestId.current || currentWorkspace.current !== askedWorkspace) { setAsking(false); return }
+        setThread(t => [...t.slice(0, -1), { question, answer: r.answer, citations: r.citations, pending: false, partial }]); if (r.conversationId) setConversationId(r.conversationId); if (r.historyError) setNotice(`Answered, but it could not be saved to history: ${r.historyError}`) }
     } catch { if (run !== requestId.current) return; if (currentWorkspace.current === askedWorkspace) { setNotice('Something went wrong asking Footprint AI.'); setThread(t => t.slice(0, -1)) } }
     setAsking(false)
   }
@@ -500,6 +505,7 @@ function Workspace() {
                     {m.citations.length > 0 && <div className="ax-cites" aria-label="Sources cited">
                       {m.citations.map((c, n) => <button type="button" key={c.id} className="ax-cite" title={c.quote || c.title} onClick={() => void openEvidence(c)}><b className="lp-mono">{n + 1}</b>{c.kind === 'link' ? <Link2 size={13} aria-hidden="true" /> : <FileText size={13} aria-hidden="true" />}<span>{c.title}</span>{c.location && <i className="ax-cite-loc">{c.location}</i>}</button>)}
                     </div>}
+                    {m.partial && <p className="ax-partial" role="note">{m.partial}</p>}
                     <button type="button" className="ax-copy" onClick={() => void navigator.clipboard?.writeText(m.answer)}><Copy size={13} aria-hidden="true" /> Copy</button>
                   </>}
             </div>
