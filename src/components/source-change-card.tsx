@@ -1,3 +1,4 @@
+import { bySeverity } from '@/lib/engineering-data'
 import { claimLabel, claimValue, diffIsEmpty, diffSummary, type SourceChangeRow } from '@/lib/claim-diff'
 
 const MAX_LINES = 6
@@ -26,8 +27,8 @@ export function SourceChangeCard({ change }: { change: SourceChangeRow }) {
       <More total={d.removed.length} />
     </ul>}
     {(d.alerts_raised.length > 0 || d.alerts_cleared.length > 0) && <ul className="radar-change-list" aria-label="Alert impact">
-      {d.alerts_raised.map((a, i) => <li key={`r${i}`}>New alert ({a.severity}): {a.title}</li>)}
-      {d.alerts_cleared.map((a, i) => <li key={`c${i}`}>No longer applies ({a.severity}): {a.title}</li>)}
+      {bySeverity(d.alerts_raised).map((a, i) => <li key={`r${i}`}>New alert ({a.severity}): {a.title}</li>)}
+      {bySeverity(d.alerts_cleared).map((a, i) => <li key={`c${i}`}>No longer applies ({a.severity}): {a.title}</li>)}
     </ul>}
   </article>
 }

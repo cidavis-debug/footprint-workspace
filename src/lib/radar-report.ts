@@ -1,4 +1,4 @@
-import type { EngineeringAlert, EngineeringClaim, EngineeringSource } from './engineering-data'
+import { bySeverity, severityRank, type EngineeringAlert, type EngineeringClaim, type EngineeringSource } from './engineering-data'
 import { alertConfidence, staleHintText, staleSourceHint } from './claim-confidence'
 import { truncationNotices } from './truncation'
 import { claimLabel, claimValue, diffIsEmpty, diffSummary, type SourceChangeRow } from './claim-diff'
@@ -18,7 +18,6 @@ export type RadarReport = {
 }
 
 const day = (iso: string) => iso.slice(0, 10)
-const severityRank = (s: string) => s === 'high' ? 0 : s === 'medium' ? 1 : 2
 const words = (s: string) => s.replaceAll('_', ' ')
 
 /** Plain data for a report: alerts (already filtered/ordered by the caller) joined with their claims and source titles, most severe first. */
@@ -50,8 +49,8 @@ export function buildRadarReport(input: { workspace: string; filter: string; ale
         ...c.diff.changed.map(x => `${claimLabel(x.after)}: ${claimValue(x.before)} → ${claimValue(x.after)}`),
         ...c.diff.added.map(x => `Added: ${claimLabel(x)} = ${claimValue(x)}`),
         ...c.diff.removed.map(x => `Removed: ${claimLabel(x)} (was ${claimValue(x)})`),
-        ...c.diff.alerts_raised.map(a => `New alert (${a.severity}): ${a.title}`),
-        ...c.diff.alerts_cleared.map(a => `No longer applies (${a.severity}): ${a.title}`),
+        ...bySeverity(c.diff.alerts_raised).map(a => `New alert (${a.severity}): ${a.title}`),
+        ...bySeverity(c.diff.alerts_cleared).map(a => `No longer applies (${a.severity}): ${a.title}`),
       ],
     })),
     limited: input.sources.flatMap(s => { const notices = truncationNotices(s.metadata); return notices.length ? [{ source: s.title, notices }] : [] }),

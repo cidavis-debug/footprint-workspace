@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { engineeringPrompt, filterAlerts, type EngineeringAlert, type EngineeringClaim, type EngineeringSource } from '@/lib/engineering-data'
+import { bySeverity, engineeringPrompt, filterAlerts, severityRank, type EngineeringAlert, type EngineeringClaim, type EngineeringSource } from '@/lib/engineering-data'
 
 const claim = (id: string, source_id: string, type: string): EngineeringClaim => ({ id, source_id, type, subject: 'Bus', attribute: 'Voltage', value: '24', unit: 'V', affected_systems: ['Power'], status: 'proposed', evidence_excerpt: 'Bus is 24 V.', confidence: 0.8 })
 const alert = (status: string, alert_type = 'possible_conflict'): EngineeringAlert => ({ id: status, new_claim_id: 'new', related_claim_id: 'old', severity: 'high', alert_type, title: 'Possible voltage conflict', summary: '24 V versus 48 V.', affected_systems: ['Power'], status, created_at: '2026-10-12T00:00:00Z' })
@@ -9,10 +9,10 @@ describe('Engineering attention feed', () => {
   const claims = [claim('new', 'a', 'constraint'), claim('old', 'b', 'interface')]
   const alerts = [alert('reviewed'), alert('resolved'), alert('dismissed'), alert('open')]
   it('shows open before reviewed and excludes resolved/dismissed from All', () => expect(filterAlerts(alerts, claims, 'All').map(a => a.status)).toEqual(['open', 'reviewed']))
-  it('sorts by severity, keeping open before closed, then newest first', () => {
+  it('always sorts high, then medium, then low; within a severity open before reviewed, then newest first', () => {
     const mk = (id: string, severity: string, status: string, created_at: string) => ({ ...alert(status), id, severity, created_at })
     const list = [mk('low-new', 'low', 'open', '2026-10-14T00:00:00Z'), mk('high-rev', 'high', 'reviewed', '2026-10-15T00:00:00Z'), mk('med-open', 'medium', 'open', '2026-10-13T00:00:00Z'), mk('high-old', 'high', 'open', '2026-10-11T00:00:00Z'), mk('high-new', 'high', 'open', '2026-10-12T00:00:00Z')]
-    expect(filterAlerts(list, claims, 'All').map(a => a.id)).toEqual(['high-new', 'high-old', 'med-open', 'low-new', 'high-rev'])
+    expect(filterAlerts(list, claims, 'All').map(a => a.id)).toEqual(['high-new', 'high-old', 'high-rev', 'med-open', 'low-new'])
   })
   it('filters interfaces, constraints, assumptions, and resolved', () => {
     expect(filterAlerts(alerts, claims, 'Interfaces')).toHaveLength(2)
@@ -45,5 +45,17 @@ describe('Engineering attention feed', () => {
     expect(prompt).toContain('EVERY conflicting source/value pair')
     expect(prompt).toContain('MUST be Medium or Low whenever sources conflict')
     expect(prompt).not.toContain('plain headings without markdown')
+  })
+  it('bySeverity orders high, medium, low without mutating and keeps ties stable', () => {
+    const items = [{ id: 'l', severity: 'low' }, { id: 'm1', severity: 'medium' }, { id: 'h', severity: 'high' }, { id: 'm2', severity: 'medium' }, { id: 'x', severity: 'weird' }]
+    expect(bySeverity(items).map(i => i.id)).toEqual(['h', 'm1', 'm2', 'l', 'x'])
+    expect(items[0].id).toBe('l')
+    expect(['low', 'high', 'medium'].sort((a, b) => severityRank(a) - severityRank(b))).toEqual(['high', 'medium', 'low'])
+  })
+  it('prompt asks for severity-ordered conflicts and lists open alerts high first', () => {
+    const prompt = engineeringPrompt([source('a', 'ready'), source('b', 'ready')], claims, [{ ...alert('open'), id: 'lowA', severity: 'low' }, { ...alert('open'), id: 'highA', severity: 'high' }], 'Q')
+    expect(prompt).toContain('High first, then Medium, then Low')
+    expect(prompt.indexOf('"id":"highA"')).toBeGreaterThan(-1)
+    expect(prompt.indexOf('"id":"highA"')).toBeLessThan(prompt.indexOf('"id":"lowA"'))
   })
 })
