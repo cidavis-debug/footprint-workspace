@@ -1,6 +1,6 @@
 import JSZip from 'jszip'
 import { describe, expect, it } from 'vitest'
-import { finalize, isSupported, MAX_TEXT_CHARS, pptxToText, sheetsToText } from '@/lib/extract-text'
+import { delimitedToText, finalize, isSupported, jsonToText, MAX_TEXT_CHARS, parseDelimited, pptxToText, sheetsToText, vttToText } from '@/lib/extract-text'
 import { engineeringPrompt, type EngineeringSource } from '@/lib/engineering-data'
 
 const slideXml = (...lines: string[]) =>
@@ -8,7 +8,7 @@ const slideXml = (...lines: string[]) =>
 
 describe('extract-text', () => {
   it('recognises supported file types', () => {
-    for (const n of ['a.PDF', 'b.docx', 'c.pptx', 'd.xlsx', 'e.md', 'f.txt']) expect(isSupported(n)).toBe(true)
+    for (const n of ['a.PDF', 'b.docx', 'c.pptx', 'd.xlsx', 'e.md', 'f.txt', 'g.csv', 'h.tsv', 'i.json', 'j.vtt']) expect(isSupported(n)).toBe(true)
     for (const n of ['a.doc', 'b.xls', 'c.ppt', 'd.step']) expect(isSupported(n)).toBe(false)
   })
 
@@ -39,5 +39,23 @@ describe('extract-text', () => {
     expect(prompt).toContain('full text beyond preview')
     expect(prompt).not.toContain('"preview"')
     expect(prompt).toContain('[text truncated]')
+  })
+
+  it('parses CSV and TSV with quotes into header-labelled rows', () => {
+    expect(parseDelimited('a,b\n"x, y","say ""hi"""\n', ',')).toEqual([['a', 'b'], ['x, y', 'say "hi"']])
+    expect(delimitedToText('Part,Voltage\nMotor,24 V\n', ',', 'bom.csv')).toBe('[Sheet: bom.csv]\nPart | Voltage\nPart: Motor | Voltage: 24 V')
+    expect(delimitedToText('Part\tQty\nBolt\t4', '\t')).toContain('Qty: 4')
+  })
+
+  it('turns VTT cues into timestamped lines', () => {
+    const vtt = 'WEBVTT\n\n1\n00:00:05.000 --> 00:00:08.000\n<v Ana>Main bus is 24 V.</v>\n\n01:02:03.500 --> 01:02:05.000\nBob: We moved to 12 V\nlater\n'
+    expect(vttToText(vtt)).toBe('[00:00:05] Ana: Main bus is 24 V.\n[01:02:03] Bob: We moved to 12 V later')
+  })
+
+  it('formats Slack exports and flattens other JSON', () => {
+    const slack = JSON.stringify([{ user: 'U1', user_profile: { real_name: 'Ana' }, text: 'Bus is 24 V', ts: '1764597780.000100' }, { user: 'U2', text: 'ok', ts: '1764597840' }])
+    expect(jsonToText(slack)).toBe('[2025-12-01 14:03] Ana: Bus is 24 V\n[2025-12-01 14:04] U2: ok')
+    expect(jsonToText('{"a":{"b":[1,"x"]},"c":null}')).toBe('a.b[0]: 1\na.b[1]: x')
+    expect(() => jsonToText('not json')).toThrow()
   })
 })
