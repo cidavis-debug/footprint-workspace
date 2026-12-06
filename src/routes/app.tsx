@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Button, Input } from '@/design-system/apple-inspired-bec754'
 import { ArrowUp, ChevronRight, Copy, Ellipsis, Eye, FilePlus2, FileText, History, Link2, Paperclip, Plus, RotateCw, Search, SlidersHorizontal, Sparkles, SquarePen, Square, Trash2, X } from 'lucide-react'
 import { entryReady } from '@/components/app/entry'
+import { ChatMarkdown } from '@/components/chat-markdown'
 import { partialTextFooter } from '@/lib/chat-partial'
 import { ACCEPT_ATTR, extractText, isSupported, ExtractError } from '@/lib/extract-text'
 import { historyDate, pairMessages, type ConversationSummary } from '@/lib/conversation-history'
@@ -501,10 +502,10 @@ function Workspace() {
               {m.pending
                 ? <p role="status" className="ax-pending">Reading your sources…</p>
                 : <>
-                    <div className="ax-prose">{m.answer.split(/\n{2,}/).map((para, k) => <p key={k}>{para}</p>)}</div>
-                    {m.citations.length > 0 && <div className="ax-cites" aria-label="Sources cited">
+                    <div className="ax-prose"><ChatMarkdown text={m.answer} citationCount={m.citations.length} onCite={n => { const c = m.citations[n - 1]; if (c) void openEvidence(c) }} /></div>
+                    {m.citations.length > 0 && <details className="ax-cite-details"><summary>Sources ({m.citations.length})</summary><div className="ax-cites" aria-label="Sources cited">
                       {m.citations.map((c, n) => <button type="button" key={c.id} className="ax-cite" title={c.quote || c.title} onClick={() => void openEvidence(c)}><b className="lp-mono">{n + 1}</b>{c.kind === 'link' ? <Link2 size={13} aria-hidden="true" /> : <FileText size={13} aria-hidden="true" />}<span>{c.title}</span>{c.location && <i className="ax-cite-loc">{c.location}</i>}</button>)}
-                    </div>}
+                    </div></details>}
                     {m.partial && <p className="ax-partial" role="note">{m.partial}</p>}
                     <button type="button" className="ax-copy" onClick={() => void navigator.clipboard?.writeText(m.answer)}><Copy size={13} aria-hidden="true" /> Copy</button>
                   </>}
