@@ -25,6 +25,7 @@ import type { Passage } from '@/lib/quote-locate'
 import { type EngineeringClaim, type EngineeringSource } from '@/lib/engineering-data'
 import { canNest, MAX_WORKSPACE_DEPTH } from '@/lib/workspace-tree'
 
+type BatchState = 'waiting' | 'working' | 'added' | 'skipped' | 'failed'
 type Workspace = WorkspaceNode
 type Collection = { id: string; name: string; description: string | null }
 type Source = { id: string; title: string; source_type: string; status: string; collection_id: string | null; engineering_analysis_status: string; engineering_summary: string | null }
@@ -70,6 +71,7 @@ function Workspace() {
   const [linkOpen, setLinkOpen] = useState(false)
   const [linkUrl, setLinkUrl] = useState('')
   const [busy, setBusy] = useState(false)
+  const [batch, setBatch] = useState<{ name: string; state: BatchState }[]>([])
   const [collectionName, setCollectionName] = useState('')
   const [thread, setThread] = useState<{ question: string; answer: string; citations: Citation[]; pending: boolean }[]>([])
   const [asking, setAsking] = useState(false)
@@ -258,24 +260,25 @@ function Workspace() {
     setBulk(''); setNotice(`${all ? 'Re-checked' : 'Analyzed'} ${todo.length} source${todo.length === 1 ? '' : 's'}. Open Radar to review any conflicts.`)
   }
 
-  const uploadFile = async (file: File) => {
-    if (!isSupported(file.name)) { setNotice('Supported files: PDF, Word (.docx), PowerPoint (.pptx), Excel (.xlsx), Markdown, and text.'); return }
-    if (file.size > 20 * 1024 * 1024) { setNotice('Files must be 20 MB or smaller.'); return }
+  const uploadFile = async (file: File, batch = false): Promise<'added' | 'skipped' | 'failed'> => {
+    if (!isSupported(file.name)) { setNotice('Supported files: PDF, Word (.docx), PowerPoint (.pptx), Excel (.xlsx), CSV/TSV, JSON (Slack export), VTT transcript, Markdown, and text.'); return 'failed' }
+    if (file.size > 20 * 1024 * 1024) { setNotice('Files must be 20 MB or smaller.'); return 'failed' }
     const workspaceId = activeWorkspace
     setBusy(true); setNotice(`Checking “${file.name}”…`)
     const hash = await sha256Hex(file)
     const { data: existingRows, error: existingErr } = await supabase.from('sources').select('id, title, metadata').eq('workspace_id', workspaceId).limit(1000)
-    if (existingErr) { setBusy(false); setNotice('Could not check for existing copies. Please try again.'); return }
+    if (existingErr) { setBusy(false); setNotice('Could not check for existing copies. Please try again.'); return 'failed' }
     const decision = classifyUpload(existingRows ?? [], file.name, hash)
-    if (decision.kind === 'duplicate') { setBusy(false); setNotice(`“${file.name}” is already in this workspace (as “${decision.existing.title}”). Nothing was added.`); return }
-    if (decision.kind === 'same-name' && !window.confirm(`“${decision.existing.title}” is already in this workspace, and this file is different.\n\nOK: replace it with this new version (its analysis will be re-run).\nCancel: don’t upload.`)) { setBusy(false); setNotice('Upload cancelled.'); return }
+    if (decision.kind === 'duplicate') { setBusy(false); setNotice(`“${file.name}” is already in this workspace (as “${decision.existing.title}”). Nothing was added.`); return 'skipped' }
+    if (decision.kind === 'same-name' && batch) { setBusy(false); setNotice(`Skipped “${file.name}”: a different file with this name is already in the workspace. Upload it on its own to replace it.`); return 'skipped' }
+    if (decision.kind === 'same-name' && !window.confirm(`“${decision.existing.title}” is already in this workspace, and this file is different.\n\nOK: replace it with this new version (its analysis will be re-run).\nCancel: don’t upload.`)) { setBusy(false); setNotice('Upload cancelled.'); return 'skipped' }
     setNotice(`Reading “${file.name}”…`)
     let extracted: { text: string; truncated: boolean; originalChars?: number }
-    try { extracted = await extractText(file) } catch (e) { setBusy(false); setNotice(e instanceof ExtractError ? `“${file.name}”: ${e.message}` : 'Could not read this file.'); return }
+    try { extracted = await extractText(file) } catch (e) { setBusy(false); setNotice(e instanceof ExtractError ? `“${file.name}”: ${e.message}` : 'Could not read this file.'); return 'failed' }
     setNotice(`Uploading “${file.name}”…`)
     const path = `${workspaceId}/${crypto.randomUUID()}-${file.name.replace(/[^\w.-]+/g, '_')}`
     const { error: upErr } = await supabase.storage.from('sources').upload(path, file, { contentType: file.type || undefined })
-    if (upErr) { setBusy(false); setNotice(`Upload failed: ${upErr.message}`); return }
+    if (upErr) { setBusy(false); setNotice(`Upload failed: ${upErr.message}`); return 'failed' }
     const columns = 'id, title, source_type, status, collection_id, engineering_analysis_status, engineering_summary'
     const baseMeta = { size: file.size, mime: file.type, ...(hash ? { content_hash: hash } : {}), ...(extracted.truncated ? { truncated: true, ...(extracted.originalChars ? { original_chars: extracted.originalChars } : {}) } : {}) }
     const longNote = extracted.truncated ? ' (very long; only the first part is searchable)' : ''
@@ -286,18 +289,35 @@ function Workspace() {
       const version = storedVersion(target.metadata) + 1
       const { data, error } = await supabase.from('sources').update({ file_path: path, status: 'ready', error_message: null, content_snippet: extracted.text.slice(0, 2000), content_text: extracted.text, engineering_analysis_status: 'pending', engineering_summary: null, metadata: { ...baseMeta, ...keepAnalysisMeta(target.metadata), version, replaced_at: new Date().toISOString() } }).eq('id', target.id).select(columns).single()
       setBusy(false)
-      if (error) { await supabase.storage.from('sources').remove([path]); setNotice(`Could not replace source: ${error.message}`); return }
+      if (error) { await supabase.storage.from('sources').remove([path]); setNotice(`Could not replace source: ${error.message}`); return 'failed' }
       if (old?.file_path && old.file_path !== path) await supabase.storage.from('sources').remove([old.file_path])
       setSources(list => list.map(x => x.id === target.id ? data : x)); setNotice(`Replaced “${target.title}” with version ${version}${longNote}.`)
       void analyze(target.id)
-      return
+      return 'added'
     }
 
     const { data, error } = await supabase.from('sources').insert({ workspace_id: workspaceId, collection_id: collectionId, title: file.name, source_type: 'file', file_path: path, status: 'ready', content_snippet: extracted.text.slice(0, 2000), content_text: extracted.text, metadata: { ...baseMeta, version: 1 } }).select(columns).single()
     setBusy(false)
-    if (error) { await supabase.storage.from('sources').remove([path]); setNotice(`Could not save source: ${error.message}`); return }
+    if (error) { await supabase.storage.from('sources').remove([path]); setNotice(`Could not save source: ${error.message}`); return 'failed' }
     setSources(list => [...list, data]); setNotice(`Added “${file.name}”${longNote}.`)
     void analyze(data.id)
+    return 'added'
+  }
+
+  const uploadFiles = async (files: File[]) => {
+    if (files.length === 1) { await uploadFile(files[0]); return }
+    const seen = new Set<string>()
+    const rows = files.map(f => ({ name: f.name, state: 'waiting' as BatchState }))
+    setBatch(rows.map(r => ({ ...r })))
+    const counts = { added: 0, skipped: 0, failed: 0 }
+    for (const [i, f] of files.entries()) {
+      let outcome: 'added' | 'skipped' | 'failed'
+      if (seen.has(f.name.toLowerCase())) outcome = 'skipped'
+      else { seen.add(f.name.toLowerCase()); setBatch(r => r.map((x, j) => j === i ? { ...x, state: 'working' } : x)); outcome = await uploadFile(f, true) }
+      counts[outcome]++
+      setBatch(r => r.map((x, j) => j === i ? { ...x, state: outcome } : x))
+    }
+    setNotice(`Batch finished: ${counts.added} added, ${counts.skipped} skipped (duplicate or same name), ${counts.failed} failed.`)
   }
 
   /** Downloads the page behind a saved link, stores its text, and analyzes it when new or changed. */
@@ -371,7 +391,7 @@ function Workspace() {
       <div className="ax-menu-wrap">
         <button type="button" className="ax-addsrc ax-menu-trigger" aria-haspopup="menu" aria-expanded={menu === 'add'} onClick={() => setMenu(m => m === 'add' ? null : 'add')} disabled={busy}><Plus size={16} aria-hidden="true" /> Add source</button>
         {menu === 'add' && <div className="ax-menu" role="menu">
-          <button type="button" role="menuitem" onClick={() => { setMenu(null); openUpload() }}><FilePlus2 size={15} aria-hidden="true" /> Upload file<span className="lp-mono">PDF · DOCX · PPTX · XLSX · MD · TXT</span></button>
+          <button type="button" role="menuitem" onClick={() => { setMenu(null); openUpload() }}><FilePlus2 size={15} aria-hidden="true" /> Upload file<span className="lp-mono">PDF · DOCX · PPTX · XLSX · CSV · JSON · VTT · MD · TXT</span></button>
           <button type="button" role="menuitem" onClick={() => { setMenu(null); setLinkOpen(true) }}><Link2 size={15} aria-hidden="true" /> Add link<span className="lp-mono">web page</span></button>
         </div>}
       </div>
@@ -488,13 +508,14 @@ function Workspace() {
       </div>
       <div className="ax-dock" ref={dockRef}>
         <div className="ax-column">
+          {batch.length > 1 && <ul className="ax-batch" aria-label="Upload progress">{batch.map((r, i) => <li key={i} data-state={r.state}><span>{r.name}</span><em>{r.state === 'working' ? 'uploading…' : r.state === 'added' ? 'added' : r.state === 'skipped' ? 'skipped' : r.state === 'failed' ? 'failed' : 'waiting'}</em></li>)}</ul>}
           {notice && <p className="ax-notice ax-dismissible" role="status" key={noticeState.id}><span>{notice}</span><button type="button" className="ax-notice-x" aria-label="Dismiss message" onClick={() => setNotice('')}><X size={14} aria-hidden="true" /></button></p>}
           <PromptBar onSend={q => void ask(q)} onUpload={openUpload} onAddLink={openLink} asking={asking} onStop={stop} placeholder={asking ? 'Thinking…' : 'Ask your engineering sources…'} />
           <p className="ax-hint lp-mono">{statusLine} <span>Shift + Enter for new line</span></p>
         </div>
       </div>
     </main>
-    <input ref={fileInput} type="file" hidden accept={ACCEPT_ATTR} onChange={e => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void uploadFile(f) }} />
+    <input ref={fileInput} type="file" hidden accept={ACCEPT_ATTR} multiple onChange={e => { const fs = Array.from(e.target.files ?? []); e.target.value = ''; if (fs.length) void uploadFiles(fs) }} />
     <SourcePreview sourceId={previewId} onClose={() => setPreviewId(null)} />
     <SourceEvidenceDrawer source={evidence?.source ?? null} claims={evidence?.claims ?? []} quote={evidence?.quote} location={evidence?.location ?? null} passage={evidence?.passage ?? null} onClose={() => setEvidence(null)} />
   </AppShell>
