@@ -3,10 +3,10 @@ import { useState } from 'react'
 import { ArrowUpRight, Check } from 'lucide-react'
 import { pageHead } from '@/components/page-head'
 import { MarketingPage, Rail, Reveal, SplitHeading, Stage } from '@/components/landing/shared'
-import { annualPrice, clampSeats, MAX_SEATS, MIN_SEATS, PLATFORM_FEE_PER_YEAR, SEAT_PER_MONTH, seatFeesPerYear, usd } from '@/lib/pricing'
+import { annualPrice, clampSeats, MAX_SEATS, MIN_SEATS, ONBOARDING_FEE_ONCE, PLATFORM_FEE_PER_YEAR, SEAT_PER_MONTH, seatFeesPerYear, usd } from '@/lib/pricing'
 
 export const Route = createFileRoute('/pricing')({
-  head: () => pageHead('Pricing — Footprint AI', 'Pricing for Footprint AI: $60 per seat per month billed annually, plus a $6,000 per company yearly platform fee. Prices may change after design-partner pilots.'),
+  head: () => pageHead('Pricing — Footprint AI', 'Pricing for Footprint AI: $60 per seat per month billed annually, plus a $6,000 per company yearly platform fee and a one-time $1,500 onboarding fee. Prices may change after design-partner pilots.'),
   component: Pricing,
 })
 
@@ -23,7 +23,9 @@ const sizes = [
 const rows: { label: string; vals: [string, string, string]; note?: string }[] = [
   { label: 'Seat fees per year', vals: sizes.map(z => usd(seatFeesPerYear(z.seats))) as [string, string, string], note: `${usd(SEAT_PER_MONTH)} per seat per month` },
   { label: 'Platform fee per year', vals: [usd(PLATFORM_FEE_PER_YEAR), usd(PLATFORM_FEE_PER_YEAR), usd(PLATFORM_FEE_PER_YEAR)], note: 'Once per company' },
-  { label: 'All-in per seat per year', vals: sizes.map(z => usd(annualPrice(z.seats) / z.seats)) as [string, string, string] },
+  { label: 'Onboarding, first year only', vals: [usd(ONBOARDING_FEE_ONCE), usd(ONBOARDING_FEE_ONCE), usd(ONBOARDING_FEE_ONCE)], note: 'Once, for setup and data loading' },
+  { label: 'First year total', vals: sizes.map(z => usd(annualPrice(z.seats) + ONBOARDING_FEE_ONCE)) as [string, string, string], note: 'Later years are the headline price' },
+  { label: 'All-in per seat per year', vals: sizes.map(z => usd(annualPrice(z.seats) / z.seats)) as [string, string, string], note: 'Without onboarding' },
   { label: 'Workspaces and sub-workspaces', vals: ['Included', 'Included', 'Included'] },
   { label: 'Cited answers', vals: ['Included', 'Included', 'Included'] },
   { label: 'Engineering Change Radar', vals: ['Included', 'Included', 'Included'] },
@@ -35,7 +37,8 @@ const rows: { label: string; vals: [string, string, string]; note?: string }[] =
 const faq = [
   { q: 'Are these final prices?', a: 'Not yet. We will test pricing in pilots with hardware teams, and it can change.' },
   { q: 'What is a seat?', a: 'One engineer, program manager or reviewer who uploads documents, runs conflict checks or manages sources.' },
-  { q: 'What does the platform fee cover?', a: 'Onboarding, integrations, security and support, charged once per company each year. Direct tool integrations are still being built.' },
+  { q: 'What does the platform fee cover?', a: 'Security, integrations and support, charged once per company each year. Direct tool integrations are still being built.' },
+  { q: 'Is there a setup cost?', a: 'A one-time $1,500 onboarding fee for a new company, covering setup and data loading.' },
   { q: 'Is there a pilot?', a: 'Design partners get a 60-day free pilot.' },
   { q: 'How do we pay?', a: 'There is no checkout in the app. Plans are arranged with the team and billed annually.' },
   { q: 'What counts as a source?', a: 'A file you upload, a web link you add, or a file in a folder watched by the desktop app (early build). Direct connections to Jira, Confluence, Slack and PLM are planned.' },
@@ -61,7 +64,7 @@ function Pricing() {
         </div>
         <Reveal dir="none" delay={400} className="lp-lit lp-price-note lp-glass-light">
           <b>{usd(SEAT_PER_MONTH)} per seat per month, billed annually</b>
-          <p>Plus {usd(PLATFORM_FEE_PER_YEAR)} per company per year. Design partners get a 60-day free pilot.</p>
+          <p>Plus {usd(PLATFORM_FEE_PER_YEAR)} per company per year and a one-time {usd(ONBOARDING_FEE_ONCE)} onboarding fee. Design partners get a 60-day free pilot.</p>
         </Reveal>
       </div>
       </div>
@@ -115,6 +118,7 @@ function Pricing() {
           <ul>
             <li><span>Seat fees</span><b>{usd(seatFeesPerYear(seats))}</b></li>
             <li><span>Platform fee</span><b>{usd(PLATFORM_FEE_PER_YEAR)}</b></li>
+            <li><span>First year with onboarding</span><b>{usd(annualPrice(seats) + ONBOARDING_FEE_ONCE)}</b></li>
             <li><span>All-in per seat per year</span><b>{usd(annualPrice(seats) / seats)}</b></li>
           </ul>
           <div className="lp-price-actions">
