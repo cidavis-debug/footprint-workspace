@@ -70,6 +70,7 @@ function Workspace() {
   const [collections, setCollections] = useState<Collection[]>([])
   const [sources, setSources] = useState<Source[]>([])
   const [dataLoading, setDataLoading] = useState(true)
+  const [loadedFor, setLoadedFor] = useState('') // workspace whose sources are on screen, for the list placeholders
   const [search, setSearch] = useState('')
   const [linkOpen, setLinkOpen] = useState(false)
   const [linkUrl, setLinkUrl] = useState('')
@@ -172,6 +173,7 @@ function Workspace() {
       setCollections(cols ?? [])
       setCollectionName(cols?.[0]?.name ?? '')
       setSources(srcs ?? [])
+      setLoadedFor(activeWorkspace)
     })()
     return () => { cancelled = true }
   }, [activeWorkspace])
@@ -456,9 +458,10 @@ ${r.text}`), aiRead: true }
 
   const statusLine = dataLoading ? 'Loading your workspace…' : workspaces.length > 0 ? `Answering from “${workspaces.find(w => w.id === activeWorkspace)?.name ?? 'Personal'}” sources.` : 'Create a workspace to bring your team’s sources together.'
   const isLink = (t: string) => t === 'link' || t === 'url'
+  const listLoading = dataLoading || (!!activeWorkspace && loadedFor !== activeWorkspace)
   const sourcesPanel = <aside className="ax-glass ax-sources" data-dragging={dragging} aria-label="Sources" {...dropProps}>
     <div className="ax-src-head">
-      <div className="ax-panel-head"><h2>Sources</h2><span className="ax-count lp-mono">{sources.length}</span><button type="button" className="ax-iconbtn ax-close" aria-label="Close sources" onClick={() => setSourcesOpen(false)}><X size={16} aria-hidden="true" /></button></div>
+      <div className="ax-panel-head"><h2>Sources</h2><span className="ax-count lp-mono">{listLoading ? '–' : sources.length}</span><button type="button" className="ax-iconbtn ax-close" aria-label="Close sources" onClick={() => setSourcesOpen(false)}><X size={16} aria-hidden="true" /></button></div>
       <label className="ax-search"><Search size={15} aria-hidden="true" /><input aria-label="Search sources" placeholder="Search sources" value={search} onChange={e => setSearch(e.target.value)} /></label>
       <div className="ax-menu-wrap">
         <button type="button" className="ax-addsrc ax-menu-trigger" aria-haspopup="menu" aria-expanded={menu === 'add'} onClick={() => setMenu(m => m === 'add' ? null : 'add')} disabled={busy}><Plus size={16} aria-hidden="true" /> Add source</button>
@@ -474,12 +477,12 @@ ${r.text}`), aiRead: true }
       </form>}
     </div>
 
-    {notice && sourcesOpen && <p role="status" className="ax-note ax-dismissible" key={noticeState.id}><span>{notice}</span><button type="button" className="ax-notice-x" aria-label="Dismiss message" onClick={() => setNotice('')}><X size={14} aria-hidden="true" /></button></p>}
+    {notice && sourcesOpen && <p role="status" className={`ax-note ax-dismissible${notice.endsWith('…') ? ' ax-busy' : ''}`} key={noticeState.id}><span>{notice}</span><button type="button" className="ax-notice-x" aria-label="Dismiss message" onClick={() => setNotice('')}><X size={14} aria-hidden="true" /></button></p>}
     <EngineeringAlerts workspaceId={activeWorkspace} refreshKey={alertKey} onAsk={q => setPrefill(p => ({ text: q, n: (p?.n ?? 0) + 1 }))} />
     {focusSource && <p className="ax-note">Cited source: <strong>{focusSource}</strong></p>}
 
     {search.trim().length >= MIN_QUERY_CHARS && <section className="ax-hits" aria-label="Matches in document text" aria-live="polite">
-      <p className="lp-mono ax-hits-head">{textResults?.error ?? (!textResults ? 'Searching document text…' : textResults.groups.length === 0 ? 'No matches in document text.' : `In document text · ${textResults.sourcesMatched} source${textResults.sourcesMatched === 1 ? '' : 's'}`)}{searchingText && textResults ? ' · updating…' : ''}</p>
+      <p className={`lp-mono ax-hits-head${searchingText ? ' ax-busy' : ''}`}>{textResults?.error ?? (!textResults ? 'Searching document text…' : textResults.groups.length === 0 ? 'No matches in document text.' : `In document text · ${textResults.sourcesMatched} source${textResults.sourcesMatched === 1 ? '' : 's'}`)}{searchingText && textResults ? ' · updating…' : ''}</p>
       {textResults?.groups.map(g => <div key={g.sourceId} className="ax-hit-group">
         <p className="ax-hit-title"><b title={g.title}>{g.title}</b><span className="lp-mono">{g.total} match{g.total === 1 ? '' : 'es'}</span></p>
         {g.hits.map((h, i) => <button type="button" key={i} className="ax-hit" onClick={() => void openEvidence({ id: g.sourceId, title: g.title, kind: g.kind, url: g.url, quote: h.passage.match, location: h.location, passage: h.passage })}>
@@ -490,7 +493,9 @@ ${r.text}`), aiRead: true }
     </section>}
 
     <ul className="ax-src-list">
-      {visibleSources.length > 0
+      {listLoading
+        ? <li><Rows count={6} label="Loading sources…" /></li>
+        : visibleSources.length > 0
         ? visibleSources.map(src => {
             const open = expanded === src.id, ind = sourceIndicator(src, queued.includes(src.id))
             return <li key={src.id} className="ax-src" data-open={open} data-state={ind.state}>
@@ -516,7 +521,7 @@ ${r.text}`), aiRead: true }
                 <p className="lp-mono ax-src-meta">{isLink(src.source_type) ? 'Link' : 'File'} · {ind.label}</p>
                 {src.status === 'ready'
                   ? <SourceEngineering sourceId={src.id} status={src.engineering_analysis_status} summary={src.engineering_summary} busy={analyzing === src.id} onReanalyze={() => void analyze(src.id)} defaultOpen />
-                  : <p className="ax-note">{isLink(src.source_type) ? (src.status === 'error' ? 'Could not read this page. Try “Re-fetch page” from the ⋯ menu, or save it as a PDF and upload that.' : 'Reading the page…') : 'Engineering analysis is available once the source has readable text.'}</p>}
+                  : <p className={`ax-note${isLink(src.source_type) && src.status !== 'error' && src.status !== 'ready' ? ' ax-busy' : ''}`}>{isLink(src.source_type) ? (src.status === 'error' ? 'Could not read this page. Try “Re-fetch page” from the ⋯ menu, or save it as a PDF and upload that.' : 'Reading the page…') : 'Engineering analysis is available once the source has readable text.'}</p>}
               </div>}
             </li>
           })
@@ -532,12 +537,12 @@ ${r.text}`), aiRead: true }
         </form>}
         <button type="button" className="ax-wide" onClick={() => void analyzeExisting()} disabled={!!bulk}><Sparkles size={15} aria-hidden="true" /> Analyze existing sources</button>
         <button type="button" className="ax-wide" onClick={() => void analyzeExisting(true)} disabled={!!bulk}><RotateCw size={15} aria-hidden="true" /> Re-check all sources for conflicts</button>
-        {bulk && <span role="status" className="lp-mono ax-note">{bulk}</span>}
+        {bulk && <span role="status" className="lp-mono ax-note ax-busy">{bulk}</span>}
       </div>
     </details>
   </aside>
 
-  return <AppShell workspaces={workspaces} value={activeWorkspace} onChange={setActiveWorkspace} onCreate={createWorkspace} busy={busy} mode="ask" email={user.email ?? null} onSources={() => setSourcesOpen(o => !o)} onSignOut={signOut} right={sourcesPanel} rightOpen={sourcesOpen} onRightClose={() => setSourcesOpen(false)} rightCollapsed={rightCollapsed} onToggleRight={() => setRightCollapsed(c => !c)}>
+  return <AppShell workspaces={workspaces} value={activeWorkspace} onChange={setActiveWorkspace} onCreate={createWorkspace} busy={busy} mode="ask" email={user.email ?? null} loading={dataLoading} onSources={() => setSourcesOpen(o => !o)} onSignOut={signOut} right={sourcesPanel} rightOpen={sourcesOpen} onRightClose={() => setSourcesOpen(false)} rightCollapsed={rightCollapsed} onToggleRight={() => setRightCollapsed(c => !c)}>
     <main className="ax-chat" ref={mainRef} data-dragging={dragging} {...dropProps}>
       {dragging && <div className="ax-dropzone" aria-hidden="true"><span>Drop files to add them to this workspace</span></div>}
       <div className="ax-chat-bar">
@@ -562,7 +567,7 @@ ${r.text}`), aiRead: true }
             <p className="lp-mono ax-kicker">Ask mode</p>
             <h1>Ask what your team knows.</h1>
             <p>Ask across every source in this workspace. Answers cite what they used.</p>
-            {sources.length === 0 && activeWorkspace && <ol className="ax-onboard" aria-label="Getting started">
+            {!listLoading && sources.length === 0 && activeWorkspace && <ol className="ax-onboard" aria-label="Getting started">
               <li><b>Add sources</b><span>Upload PDFs, decks, spreadsheets, notes or exports, or add a link.</span><span className="ax-onboard-actions"><button type="button" className="ax-wide" onClick={openUpload}><FilePlus2 size={15} aria-hidden="true" /> Upload files</button><button type="button" className="ax-wide" onClick={openLink}><Link2 size={15} aria-hidden="true" /> Add a link</button></span></li>
               <li><b>Ask</b><span>Ask a question. Answers cite the sources they used.</span></li>
               <li><b>Check Radar</b><span>Review conflicts Footprint finds between your documents.</span></li>
@@ -589,7 +594,7 @@ ${r.text}`), aiRead: true }
       <div className="ax-dock" ref={dockRef}>
         <div className="ax-column">
           {batch.length > 1 && <ul className="ax-batch" aria-label="Upload progress">{batch.map((r, i) => <li key={i} data-state={r.state}><span>{r.name}</span><em>{r.state === 'working' ? 'uploading…' : r.state === 'added' ? 'added' : r.state === 'skipped' ? 'skipped' : r.state === 'failed' ? 'failed' : 'waiting'}</em></li>)}</ul>}
-          {notice && <p className="ax-notice ax-dismissible" role="status" key={noticeState.id}><span>{notice}</span><button type="button" className="ax-notice-x" aria-label="Dismiss message" onClick={() => setNotice('')}><X size={14} aria-hidden="true" /></button></p>}
+          {notice && <p className={`ax-notice ax-dismissible${notice.endsWith('…') ? ' ax-busy' : ''}`} role="status" key={noticeState.id}><span>{notice}</span><button type="button" className="ax-notice-x" aria-label="Dismiss message" onClick={() => setNotice('')}><X size={14} aria-hidden="true" /></button></p>}
           <PromptBar prefill={prefill} onSend={q => void ask(q)} onUpload={openUpload} onAddLink={openLink} asking={asking} onStop={stop} placeholder={asking ? 'Thinking…' : 'Ask your engineering sources…'} />
           <p className="ax-hint lp-mono ax-ai-notice">{AI_NOTICE}</p>
           <p className="ax-hint lp-mono">{statusLine} <span>Shift + Enter for new line</span></p>

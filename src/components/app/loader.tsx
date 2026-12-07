@@ -1,4 +1,5 @@
 /** Loading states in the app's own materials: slate, brushed steel, glass and the footprint mark. Presentational only. */
+import { useRouterState } from '@tanstack/react-router'
 import './loader.css'
 
 function Footmark() {
@@ -52,4 +53,12 @@ export function AppSkeleton({ view = 'ask', label }: { view?: 'ask' | 'radar' | 
     </div>
     {view === 'ask' && <div className="fl-panel fl-right" aria-hidden="true"><span className="fl-head" />{[80, 62, 74, 55, 68].map((w, i) => <span key={i} className="fl-row"><b /><i style={{ width: `${w}%` }} /></span>)}</div>}
   </main>
+}
+
+/** The router's wait while a page is still being checked or fetched: shaped like the page being opened. */
+export function RoutePending() {
+  const path = useRouterState({ select: s => s.location.pathname })
+  if (path.startsWith('/radar')) return <AppSkeleton view="radar" label="Opening Radar…" />
+  if (path.startsWith('/app')) return <AppSkeleton label="Opening your workspace…" />
+  return <AppSkeleton view="page" label="One moment…" />
 }

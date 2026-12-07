@@ -5,6 +5,7 @@ import { Mark } from '@/components/landing/shared'
 import { entryReady } from '@/components/app/entry'
 import { WorkspacePicker, type WorkspaceNode } from '@/components/workspace-picker'
 import { WorkspaceTree } from '@/components/workspace-tree'
+import { Rows } from '@/components/app/loader'
 import { DemoOverlay, DemoTab } from '@/components/demo-tour'
 import { useAuth } from '@/hooks/use-auth'
 import { discardDemoData } from '@/lib/demo-start'
@@ -18,6 +19,8 @@ type Props = {
   onChange: (id: string) => void
   onCreate?: (name: string, parentId: string | null) => Promise<void>
   busy?: boolean
+  /** True while the workspace list is still being fetched. */
+  loading?: boolean
   mode: 'ask' | 'radar'
   email?: string | null
   onSources?: () => void
@@ -44,7 +47,7 @@ function useMediaQuery(query: string) {
 }
 
 /** Authenticated frame: workspaces (glass, left), centre canvas, optional right panel, slate Ask/Radar switcher on top. Both side panels collapse from tabs on the screen edges. */
-export function AppShell({ workspaces, value, onChange, onCreate, busy, mode, email, onSources, onSignOut, right, rightOpen, onRightClose, rightCollapsed, onToggleRight, children }: Props) {
+export function AppShell({ workspaces, value, onChange, onCreate, busy, loading, mode, email, onSources, onSignOut, right, rightOpen, onRightClose, rightCollapsed, onToggleRight, children }: Props) {
   const [leftCollapsed, setLeftCollapsed] = useState(() => { try { return localStorage.getItem('fp-left-collapsed') === '1' } catch { return false } })
   const toggleLeft = () => setLeftCollapsed(c => { const n = !c; try { localStorage.setItem('fp-left-collapsed', n ? '1' : '0') } catch { /* ignore */ } return n })
   const [adding, setAdding] = useState(false)
@@ -103,7 +106,9 @@ export function AppShell({ workspaces, value, onChange, onCreate, busy, mode, em
         <button type="submit" disabled={busy || !name.trim()} aria-label="Create workspace"><Plus size={15} aria-hidden="true" /></button>
       </form>}
       <WorkspaceTree workspaces={workspaces} value={value} onChange={onChange} {...(onCreate ? { onCreate } : {})} {...(busy !== undefined ? { busy } : {})} />
-      {workspaces.length === 0 && <p className="ax-empty">Create a workspace to bring your team’s sources together.</p>}
+      {workspaces.length === 0 && (loading
+        ? <Rows count={4} icon={false} label="Loading workspaces…" />
+        : <p className="ax-empty">Create a workspace to bring your team’s sources together.</p>)}
     </nav>
 
     <div className="ax-center">{children}</div>

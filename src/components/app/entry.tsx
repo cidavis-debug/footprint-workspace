@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react'
+import { LoaderCard, SteelBar } from './loader'
 import './entry.css'
 
 /**
@@ -32,5 +33,7 @@ export function entryReady() { ready = true; maybeFade() }
 
 export function EntryOverlay() {
   const p = useSyncExternalStore(f => { subs.add(f); return () => subs.delete(f) }, () => phase, () => 'idle' as Phase)
-  return <div className="entry" data-phase={p} aria-hidden="true" />
+  return <div className="entry" data-phase={p} aria-hidden="true">
+    <LoaderCard kicker="Footprint AI" title="Opening your workspace"><SteelBar /></LoaderCard>
+  </div>
 }

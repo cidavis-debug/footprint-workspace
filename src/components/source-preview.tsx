@@ -74,7 +74,7 @@ export function SourcePreview({ sourceId, onClose }: { sourceId: string | null; 
     <aside className="ax-preview" role="dialog" aria-modal="true" aria-label={row ? `Preview of ${row.title}` : 'Source preview'}>
       <header className="ax-preview-head">
         <div>
-          <h2 title={row?.title}>{row?.title ?? 'Loading…'}</h2>
+          <h2 title={row?.title}>{row?.title ?? 'Source'}</h2>
           {row && <p className="lp-mono ax-preview-meta">
             {typeLabel(row.source_type)} · {row.status}{version > 1 ? ` · version ${version}` : ''} · {text.length.toLocaleString()} characters · saved {new Date(row.created_at).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}{meta['saved_via'] === 'extension' ? ' · from browser extension' : ''}
           </p>}

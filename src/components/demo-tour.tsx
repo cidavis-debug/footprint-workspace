@@ -2,6 +2,7 @@
 import { useNavigate } from '@tanstack/react-router'
 import { ChevronDown } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { SteelBar } from '@/components/app/loader'
 import { placeCard, type Rect } from '@/lib/demo-place'
 import { DEMO_BRANCHES, DEMO_QUESTION, DEMO_VOLTAGE_ALERT_TITLE } from '@/lib/demo-seed'
 import { updateDemo, useDemoState, type DemoState, type DemoUpload } from '@/lib/demo-state'
@@ -137,7 +138,14 @@ function Tour({ demo }: { demo: DemoState }) {
       </>}
       {step.id === 'updates' && <>
         <button type="button" className="demo-primary" disabled={busy || demo.upload === 'done'} onClick={upload}>Upload the revised spec</button>
-        {demo.upload !== 'idle' && <p role="status" className="demo-status">{UPLOAD_TEXT[demo.upload]}</p>}
+        {demo.upload !== 'idle' && <div className="demo-progress">
+          {demo.upload !== 'failed' && <ol className="fl-steps" aria-hidden="true">{['Upload the file', 'Analyze it', 'List the changes'].map((label, i) => {
+            const at = demo.upload === 'done' ? 3 : demo.upload === 'analyzing' ? 1 : 0
+            return <li key={label} data-state={i < at ? 'done' : i === at ? 'active' : 'waiting'}>{label}</li>
+          })}</ol>}
+          {busy && <SteelBar />}
+          <p role="status" className="demo-status">{UPLOAD_TEXT[demo.upload]}</p>
+        </div>}
         {demo.upload === 'done' && <button type="button" className="demo-link" onClick={() => void navigate({ to: '/radar', search: { workspace: demo.workspaceId } })}>See what changed</button>}
       </>}
       <div className="demo-dots" aria-hidden="true">{DEMO_STEPS.map((s, i) => <i key={s.title} data-on={i === index} />)}</div>

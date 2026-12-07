@@ -1,3 +1,4 @@
+import '@/components/app/loader.css'
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router'
 import { useEffect, useState, type FormEvent } from 'react'
 import { Button, Icon, Input } from '@/design-system/footprint-0a8b1a'
@@ -53,7 +54,7 @@ function Login() {
       <label className="flex flex-col gap-2"><span>Password</span><Input type="password" required minLength={6} autoComplete={mode === 'signin' ? 'current-password' : 'new-password'} value={password} onChange={e => setPassword(e.target.value)} /></label>
       {error && <p role="alert" className="text-destructive">{error}</p>}
       {info && <p role="status">{info}</p>}
-      <Button type="submit" variant="primary" disabled={busy}>{busy ? 'Please wait…' : mode === 'signin' ? 'Log in' : 'Sign up'}</Button>
+      <Button type="submit" variant="primary" disabled={busy} className={busy ? 'ax-busy' : ''}>{busy ? (mode === 'signin' ? 'Logging in…' : 'Creating your account…') : mode === 'signin' ? 'Log in' : 'Sign up'}</Button>
       {GOOGLE_ENABLED && <Button type="button" variant="secondary" onClick={google}>Continue with Google</Button>}
       <Button type="button" variant="quiet" onClick={() => { setMode(mode === 'signin' ? 'signup' : 'signin'); setError(''); setInfo('') }}>
         {mode === 'signin' ? 'New here? Create an account' : 'Already have an account? Log in'}

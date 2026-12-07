@@ -1,5 +1,6 @@
 import { ChevronRight } from 'lucide-react'
 import { useEffect, useState } from 'react'
+import { Lines } from '@/components/app/loader'
 import { Badge, Button, Input } from '@/design-system/footprint-0a8b1a'
 import { supabase } from '@/integrations/supabase/client'
 import { confidenceLabel } from '@/lib/claim-confidence'
@@ -24,10 +25,11 @@ export function SourceEngineering({ sourceId, status, summary, onReanalyze, busy
   const [shown, setShown] = useState<Set<string>>(new Set()) // claims whose evidence and actions are expanded
   const [draft, setDraft] = useState('')
   const [notices, setNotices] = useState<string[]>([])
+  const [fetched, setFetched] = useState(false)
 
   useEffect(() => {
     if (!open) return
-    void supabase.from('engineering_claims').select('id, type, subject, attribute, value, unit, evidence_excerpt, confidence').eq('source_id', sourceId).order('created_at').then(({ data }) => setClaims(data ?? []))
+    void supabase.from('engineering_claims').select('id, type, subject, attribute, value, unit, evidence_excerpt, confidence').eq('source_id', sourceId).order('created_at').then(({ data }) => { setClaims(data ?? []); setFetched(true) })
   }, [open, sourceId, status])
 
   useEffect(() => {
@@ -53,7 +55,8 @@ export function SourceEngineering({ sourceId, status, summary, onReanalyze, busy
     <div className="mt-2 space-y-2">
       {summary && <p>{summary}</p>}
       {notices.map(n => <p key={n} role="note" className="text-destructive">{n}</p>)}
-      {open && claims.length === 0 && <p className="text-muted-foreground">{status === 'complete' ? 'No engineering claims found.' : 'No claims yet.'}</p>}
+      {open && !fetched && <div role="status" aria-label="Loading claims"><Lines /></div>}
+      {open && fetched && claims.length === 0 && <p className="text-muted-foreground">{status === 'complete' ? 'No engineering claims found.' : 'No claims yet.'}</p>}
       {claims.map(c => {
         // One short line per claim; the evidence quote and the Edit/Delete actions sit behind a toggle.
         const expanded = shown.has(c.id) || editing === c.id
