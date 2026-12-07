@@ -33,6 +33,7 @@ import { type EngineeringClaim, type EngineeringSource } from '@/lib/engineering
 import { canNest, MAX_WORKSPACE_DEPTH } from '@/lib/workspace-tree'
 import { reportDemoAnalysis, useDemoUpload, type DemoUploadFn, useDemoWorkspace } from '@/lib/demo-app'
 import { DEMO_LIMIT_MESSAGE, takeDemoQuestion } from '@/lib/demo-state'
+import { askWithRetry } from '@/lib/ask-retry'
 
 type BatchState = 'waiting' | 'working' | 'added' | 'skipped' | 'failed'
 type Workspace = WorkspaceNode
@@ -220,7 +221,7 @@ function Workspace() {
     const run = ++requestId.current
     setThread(t => [...t, { question, answer: '', citations: [], pending: true }])
     try {
-      const r = await askFn({ data: { workspaceId: activeWorkspace, question, ...(conversationId ? { conversationId } : {}) } })
+      const r = await askWithRetry(() => askFn({ data: { workspaceId: askedWorkspace, question, ...(conversationId ? { conversationId } : {}) } }), () => run === requestId.current && currentWorkspace.current === askedWorkspace)
       if (run !== requestId.current) return
       if (currentWorkspace.current !== askedWorkspace) { setAsking(false); return }
       if (r.error) { setNotice(r.error); setThread(t => t.slice(0, -1)) }

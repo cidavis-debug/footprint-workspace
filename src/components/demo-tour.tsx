@@ -17,7 +17,7 @@ export const DEMO_STEPS: Step[] = [
   { id: 'workspaces', title: 'Workspaces', body: 'Split a project into sub-workspaces, up to three levels deep. Each has its own files, questions and Radar, so answers stay on that part. Use + beside a workspace to add one.', target: ['.ax-picker-panel', '.ax-left', '.ax-mobile-ws'] },
   { id: 'radar', title: 'Radar', body: 'Radar lists 6 places where the files may disagree. (This sample was analyzed ahead of time.)', target: ['.ax-modes a[href^="/radar"]'], next: 'Open Radar' },
   { id: 'evidence', title: 'Evidence', body: 'The spec says 24 V. The design review says 12 V. Compare both quotes, or open either file from the chips below.', target: [`article[aria-label="${DEMO_VOLTAGE_ALERT_TITLE}"]`] },
-  { id: 'ask', title: 'Ask', body: 'The question is typed for you. Press send for a live answer, then click a citation to check it.', target: ['.ax-composer'] },
+  { id: 'ask', title: 'Ask', body: 'The question is typed for you. Press Send in the chat for a live answer, then click a citation to check it. Next continues the tour without sending.', target: ['.ax-composer'] },
   { id: 'updates', title: 'Updates', body: 'A revised spec arrives with the same file name. Upload it and Footprint re-analyzes it live and lists what changed on Radar.' },
   { id: 'explore', title: 'Explore', body: 'That’s the tour. Try anything you like; nothing here is saved. You can replay the tour from the Demo tab at the top.', next: 'Finish' },
 ]
