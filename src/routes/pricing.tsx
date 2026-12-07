@@ -3,41 +3,49 @@ import { useState } from 'react'
 import { ArrowUpRight, Check } from 'lucide-react'
 import { pageHead } from '@/components/page-head'
 import { MarketingPage, Rail, Reveal, SplitHeading, Stage } from '@/components/landing/shared'
+import { annualPrice, clampSeats, MAX_SEATS, MIN_SEATS, PLATFORM_FEE_PER_YEAR, SEAT_PER_MONTH, seatFeesPerYear, usd } from '@/lib/pricing'
 
 export const Route = createFileRoute('/pricing')({
-  head: () => pageHead('Pricing — Footprint AI', 'Draft Team, Growth, and Organization plans for Footprint AI, priced by contributors and labeled as proposals.'),
+  head: () => pageHead('Pricing — Footprint AI', 'Draft pricing for Footprint AI: $60 per seat per month billed annually, plus a $6,000 per company yearly platform fee. A hypothesis to be tested in pilots.'),
   component: Pricing,
 })
 
-/** Draft plan data carried over from the previous page. Proposed only — not a live offer. */
-const plans = [
-  { name: 'Team', blurb: 'For a hardware team on its programs.', monthly: 1, annual: 12 },
-  { name: 'Growth', blurb: 'For several teams across connected tools.', monthly: 2, annual: 24 },
-  { name: 'Organization', blurb: 'Company-wide workspaces and advanced admin.', monthly: 4, annual: 48 },
+/** Example company sizes for the one price. Not tiers: only the seat count changes. */
+const sizes = [
+  { seats: 25, blurb: 'A typical smaller team is about 20 to 30 seats.' },
+  { seats: 50, blurb: 'The average size our draft model assumes.' },
+  { seats: 100, blurb: 'A larger company.' },
 ] as const
 
 const rows: { label: string; vals: [string, string, string]; note?: string }[] = [
-  { label: 'Shared team workspaces', vals: ['Included', 'Included', 'Included'] },
-  { label: 'Contributors', vals: ['~20', '~30', '~60'] },
-  { label: 'Local and cloud superfolders', vals: ['Included', 'Included', 'Included'] },
+  { label: 'Seat fees per year', vals: sizes.map(z => usd(seatFeesPerYear(z.seats))) as [string, string, string], note: `${usd(SEAT_PER_MONTH)} per seat per month` },
+  { label: 'Platform fee per year', vals: [usd(PLATFORM_FEE_PER_YEAR), usd(PLATFORM_FEE_PER_YEAR), usd(PLATFORM_FEE_PER_YEAR)], note: 'Once per company' },
+  { label: 'All-in per seat per year', vals: sizes.map(z => usd(annualPrice(z.seats) / z.seats)) as [string, string, string] },
+  { label: 'Workspaces and sub-workspaces', vals: ['Included', 'Included', 'Included'] },
   { label: 'Cited answers', vals: ['Included', 'Included', 'Included'] },
   { label: 'Engineering Change Radar', vals: ['Included', 'Included', 'Included'] },
-  { label: 'Slack and Teams routing', vals: ['Included', 'Included', 'Included'] },
+  { label: 'Shared team access', vals: ['Roadmap', 'Roadmap', 'Roadmap'] },
+  { label: 'Superfolder live sync', vals: ['Roadmap', 'Roadmap', 'Roadmap'] },
+  { label: 'Slack and Teams routing', vals: ['Roadmap', 'Roadmap', 'Roadmap'] },
 ]
 
 const faq = [
-  { q: 'Are these final prices?', a: 'These tiers are draft proposals, to be tested in pilots with hardware teams.' },
-  { q: 'What counts as a source?', a: 'A local Word, Excel or OneNote file, or a page, ticket, thread or record from a tool such as Drive, SharePoint, Jira, Confluence, Slack or your PLM.' },
-  { q: 'How would Team pricing work?', a: 'Plans are priced by contributors rather than per seat: about 20 on Team, 30 on Growth and 60 on Organization, with shared team workspaces and superfolders included.' },
-  { q: 'Does it replace our PLM or PDM?', a: 'No. Footprint complements the systems of record you already use. It connects to them, reads with the access you authorize, and never rewrites your documents.' },
+  { q: 'Are these final prices?', a: 'No. This is draft pricing, a hypothesis to be tested in pilots with hardware teams. It can change.' },
+  { q: 'What is a seat?', a: 'One engineer, program manager or reviewer who uploads documents, runs conflict checks or manages sources.' },
+  { q: 'What does the platform fee cover?', a: 'Onboarding, integrations, security and support, charged once per company each year. Live integrations are still on the roadmap.' },
+  { q: 'Is there a pilot?', a: 'Design partners get a 60-day free pilot.' },
+  { q: 'How do we pay?', a: 'There is no checkout in the app. Plans are arranged with the team and billed annually.' },
+  { q: 'What counts as a source?', a: 'Today, a file you upload or a web link you add. Connections to tools such as Drive, SharePoint, Jira, Confluence, Slack and PLM are on the roadmap.' },
+  { q: 'Does it replace our PLM or PDM?', a: 'No. Footprint is meant to complement the systems of record you already use, and it never rewrites your documents.' },
   { q: 'Who is Footprint AI built for?', a: 'Hardware engineering teams, starting with mid-size robotics and hardware companies, then drones, EV batteries, medical devices and industrial automation. Aerospace and defense are the long-term goal through on-prem and ITAR-compliant deployment.' },
 ]
 
 function Pricing() {
-  const [annual, setAnnual] = useState(true)
-  const [sel, setSel] = useState(1)
-  const p = plans[sel]!
-  const price = (i: number) => `$${annual ? plans[i]!.annual : plans[i]!.monthly}K`
+  const [typed, setTyped] = useState(String(sizes[1].seats))
+  const seats = clampSeats(Number(typed || Number.NaN))
+  // The highlighted column follows the seat count, so the table and the estimate never disagree.
+  const sel = sizes.findIndex(z => z.seats === seats)
+  const choose = (i: number) => setTyped(String(sizes[i]!.seats))
   return <MarketingPage lean="l">
     <section className="lp-pagehero lp-price-hero">
       <div className="lp-inner">
@@ -46,11 +54,11 @@ function Pricing() {
       <div className="lp-price-hero-inner">
         <div>
           <p className="lp-mono lp-eyebrow">Footprint AI pricing · draft</p>
-          <SplitHeading className="lp-mega" lines={[{ t: 'Good knowledge.' }, { t: 'A considered plan.', accent: true }]} />
+          <SplitHeading className="lp-mega" lines={[{ t: 'Pay per seat.' }, { t: 'One platform fee.', accent: true }]} />
         </div>
         <Reveal dir="none" delay={400} className="lp-lit lp-price-note lp-glass-light">
-          <b>Draft pricing · USD, per team</b>
-          <p>Draft proposals, priced by contributors and tested in pilots. It pays for itself if it prevents a single redesign.</p>
+          <b>{usd(SEAT_PER_MONTH)} per seat per month, billed annually</b>
+          <p>Plus {usd(PLATFORM_FEE_PER_YEAR)} per company per year. Design partners get a 60-day free pilot. Draft pricing in USD, still to be tested.</p>
         </Reveal>
       </div>
       </div>
@@ -60,21 +68,17 @@ function Pricing() {
     <section className="lp-price-compare" aria-labelledby="lp-plans-h">
       <div className="lp-inner">
         <div className="lp-price-controls">
-          <h2 id="lp-plans-h" className="lp-h2 lp-h2-sm">Compare the proposed plans</h2>
-          <div className="lp-seg" role="group" aria-label="Billing period">
-            <button type="button" aria-pressed={!annual} onClick={() => setAnnual(false)}>Monthly</button>
-            <button type="button" aria-pressed={annual} onClick={() => setAnnual(true)}>Yearly</button>
-          </div>
+          <h2 id="lp-plans-h" className="lp-h2 lp-h2-sm">Three example sizes</h2>
         </div>
         <Reveal dir="slide-u" className="lp-lit lp-glass-light lp-table-wrap">
-          <table className="lp-table">
-            <caption className="lp-sr">Proposed plans compared. Select a plan heading for details.</caption>
+          <table className="lp-table lp-price-table">
+            <caption className="lp-sr">Yearly price at 25, 50 and 100 seats. Select a size heading to use it in the estimate below.</caption>
             <thead>
               <tr><td />
-                {plans.map((pl, i) => <th key={pl.name} scope="col" data-sel={sel === i}>
-                  <button type="button" aria-pressed={sel === i} onClick={() => setSel(i)}>
-                    <span className="lp-plan-name">{pl.name}</span>
-                    <span className="lp-plan-price">{price(i)}<small>{annual ? ' / year' : ' / month'}</small></span>
+                {sizes.map((z, i) => <th key={z.seats} scope="col" data-sel={sel === i}>
+                  <button type="button" aria-pressed={sel === i} onClick={() => choose(i)}>
+                    <span className="lp-plan-name">{z.seats} seats</span>
+                    <span className="lp-plan-price">{usd(annualPrice(z.seats))}<small> / year</small></span>
                   </button>
                 </th>)}
               </tr>
@@ -90,22 +94,28 @@ function Pricing() {
       </div>
     </section>
 
-    <Stage className="lp-section lp-dark lp-slate lp-price-spot arc-sec arc-wt arc-wb arc-t-l arc-b-r arc-tib" aria-live="polite" aria-label="Selected plan">
+    <Stage className="lp-section lp-dark lp-slate lp-price-spot arc-sec arc-wt arc-wb arc-t-l arc-b-r arc-tib" aria-label="Price estimate">
       <div className="lp-dark-bg" aria-hidden="true" />
       <i className="arc-tiband" aria-hidden="true" />
       <div className="lp-inner lp-spot-grid">
-        <div key={p.name} className="lp-spot-copy">
-          <p className="lp-mono lp-eyebrow">Selected plan</p>
-          <h2 className="lp-h2">{p.name}<span>{p.blurb}</span></h2>
+        <div className="lp-spot-copy">
+          <p className="lp-mono lp-eyebrow">Your team size</p>
+          <h2 className="lp-h2">{seats} {seats === 1 ? 'seat' : 'seats'}<span>{sizes[sel]?.blurb ?? 'Your own estimate from the same formula.'}</span></h2>
         </div>
-        <div className="lp-lit lp-glass lp-spot-panel" key={`${p.name}-${annual}`}>
-          <p className="lp-spot-price">{price(sel)}<small>{annual ? ' / year' : ' / month'}</small></p>
-          <p className="lp-mono lp-spot-sub">{annual ? 'One subscription per team, billed yearly' : `$${p.annual}K per year, billed yearly per team`}</p>
+        <div className="lp-lit lp-glass lp-spot-panel">
+          <label className="lp-seats">
+            <span>Number of seats</span>
+            <input type="number" inputMode="numeric" min={MIN_SEATS} max={MAX_SEATS} step={1} value={typed} onChange={e => setTyped(e.target.value)} onBlur={() => setTyped(String(seats))} />
+          </label>
+          <p className="lp-spot-price" aria-live="polite">{usd(annualPrice(seats))}<small> / year</small></p>
+          <p className="lp-mono lp-spot-sub">{seats} × {usd(SEAT_PER_MONTH)} × 12 + {usd(PLATFORM_FEE_PER_YEAR)} platform fee</p>
           <ul>
-            {rows.slice(0, 4).map(r => <li key={r.label}><span>{r.label}</span><b>{r.vals[sel]}</b></li>)}
+            <li><span>Seat fees</span><b>{usd(seatFeesPerYear(seats))}</b></li>
+            <li><span>Platform fee</span><b>{usd(PLATFORM_FEE_PER_YEAR)}</b></li>
+            <li><span>All-in per seat per year</span><b>{usd(annualPrice(seats) / seats)}</b></li>
           </ul>
-          <Link to="/app" className="lp-btn lp-btn-primary">Explore the workspace <ArrowUpRight size={16} aria-hidden="true" /></Link>
-          <p className="lp-fine">Draft proposal only. Exploring the workspace does not start a subscription.</p>
+          <Link to="/demo" className="lp-btn lp-btn-primary">Try the demo <ArrowUpRight size={16} aria-hidden="true" /></Link>
+          <p className="lp-fine">Draft pricing, subject to change after design-partner pilots. No checkout in the app: pilots and plans are arranged with the team.</p>
         </div>
       </div>
     </Stage>

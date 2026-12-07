@@ -189,6 +189,22 @@
 .lp-spot-panel ul { width: 100%; margin: 4px 0 8px; }
 .lp-spot-panel li { display: flex; justify-content: space-between; gap: 16px; padding: 12px 0; border-top: 1px solid rgba(255, 255, 255, .16); } .lp-spot-panel li span { color: #cfd5dd; } .lp-spot-panel li b { font-weight: 500; text-align: right; }
 .lp-spot-panel .lp-fine { color: #b9c1cc; }
+.lp-seats { display: flex; align-items: center; justify-content: space-between; gap: 16px; width: 100%; color: #cfd5dd; }
+.lp-seats input { width: 7em; padding: 10px 14px; border: 1px solid rgba(255, 255, 255, .3); border-radius: 12px; background: rgba(255, 255, 255, .08); color: #fff; font: 600 1.2rem var(--f-body); text-align: right; }
+.lp-seats input:focus-visible { outline: 2px solid var(--orange); outline-offset: 2px; }
+.lp-price-table .lp-plan-price { font-size: clamp(1.6rem, 3vw, 2.6rem); }
+@media (max-width: 640px) {
+  .lp-table-wrap { padding-inline: 4px; }
+  .lp-price-table { min-width: 0; table-layout: fixed; font-size: 11.5px; }
+  .lp-price-table th, .lp-price-table td { padding: 12px 2px; }
+  .lp-price-table td { text-align: center; }
+  .lp-price-table thead td, .lp-price-table tbody th { width: 28%; padding-left: 6px; }
+  .lp-price-table thead button { align-items: center; text-align: center; padding: 10px 0; }
+  .lp-price-table .lp-plan-name { font-size: .78rem; }
+  .lp-price-table .lp-plan-price { font-size: clamp(.72rem, 3.6vw - .02rem, .8rem); letter-spacing: -.04em; }
+  .lp-price-table td svg { margin-inline: auto; display: block; }
+  .lp-price-table .lp-plan-price small { display: block; margin-top: 4px; font-size: 10px; }
+}
 .lp-price-faq { padding-bottom: clamp(100px, 11vw, 150px); }
 .lp-faq-grid { display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr); gap: clamp(32px, 6vw, 96px); }
 .lp-faq .lp-textlink { margin-top: 28px; }
