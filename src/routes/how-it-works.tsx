@@ -5,15 +5,15 @@ import { pageHead } from '@/components/page-head'
 import { Emerge, MarketingPage, Plane, Reveal, SplitHeading, Stage, WordReveal, clamp, prefersReducedMotion, useScrollProgress, type Dir } from '@/components/landing/shared'
 
 export const Route = createFileRoute('/how-it-works')({
-  head: () => pageHead('How it works — Footprint AI', 'The Footprint AI workflow: set up shared workspaces, connect superfolders, ask cited questions, and catch and route conflicts before they cause redesigns.'),
+  head: () => pageHead('How it works — Footprint AI', 'The Footprint AI workflow: set up workspaces, add superfolders, ask cited questions, and catch conflicts before they cause redesigns.'),
   component: HowItWorks,
 })
 
 type Step = { id: string; n: string; title: string; lead: string; dir: Dir; body: ReactNode; tone?: 'slate' }
 
 const steps: Step[] = [
-  { id: 'workspace', n: '01', title: 'Set up shared workspaces', dir: 'slide-l',
-    lead: 'Start with a personal workspace, then add shared ones for a team, group or company. Sub-workspaces let Footprint look only at the information you want.',
+  { id: 'workspace', n: '01', title: 'Set up workspaces', dir: 'slide-l',
+    lead: 'Start with a personal workspace, then add one for each program. Sub-workspaces let Footprint look only at the information you want.',
     body: <ul className="lp-tree" aria-label="Example workspace structure">
       <li><b>Actuator Program</b><span className="lp-mono">Workspace</span></li>
       <li className="sub"><b>Gearbox</b><span className="lp-mono">Sub-workspace</span></li>
@@ -21,20 +21,20 @@ const steps: Step[] = [
       <li><b>Test Campaign</b><span className="lp-mono">Workspace</span></li>
     </ul> },
   { id: 'add', n: '02', title: 'Connect your superfolders', dir: 'slide-r',
-    lead: 'A superfolder is the set of places to track for a workspace, such as a local folder, a Word doc, a OneNote notebook, a Drive folder, a Jira project or a Slack channel. Footprint tracks them and stays up to date.',
+    lead: 'A superfolder is a folder the desktop app (early build) watches for a workspace, including synced OneDrive, Google Drive and SharePoint folders. New and changed files are uploaded for you.',
     body: <dl className="lp-facts">
-      <div><dt>Files</dt><dd>Local folders, Word, Excel, PowerPoint, OneNote</dd></div>
-      <div><dt>Sources</dt><dd>Drive, SharePoint, Jira, Confluence, PLM</dd></div>
-      <div><dt>Chat</dt><dd>Slack and Teams</dd></div>
-      <div><dt>Kept current</dt><dd>Auto-sync, no re-uploading</dd></div>
+      <div><dt>Files</dt><dd>PDF, Word, Excel, PowerPoint, text</dd></div>
+      <div><dt>Folders</dt><dd>Local, or synced OneDrive, Drive, SharePoint</dd></div>
+      <div><dt>Planned</dt><dd>Jira, Confluence, Slack, Teams, PLM</dd></div>
+      <div><dt>Kept current</dt><dd>Watched folders sync on their own</dd></div>
     </dl> },
   { id: 'organize', n: '03', title: 'One view across sources', dir: 'none',
     lead: 'Every workspace brings its sources together, with each source’s type, owner and revision visible at a glance, so questions start from the right material.',
     body: <ul className="lp-rows" aria-label="Example collection">
-      <li><FileText size={16} aria-hidden="true" /><b>Interface drawing.pdf</b><span className="lp-mono">Drive · synced</span></li>
-      <li><FileText size={16} aria-hidden="true" /><b>Requirements</b><span className="lp-mono">Jira · synced</span></li>
-      <li><FileText size={16} aria-hidden="true" /><b>Test notes</b><span className="lp-mono">Slack · synced</span></li>
-      <li><Link2 size={16} aria-hidden="true" /><b>Supplier datasheet</b><span className="lp-mono">PLM · synced</span></li>
+      <li><FileText size={16} aria-hidden="true" /><b>Interface drawing.pdf</b><span className="lp-mono">Drive folder · synced</span></li>
+      <li><FileText size={16} aria-hidden="true" /><b>Requirements</b><span className="lp-mono">Jira · planned</span></li>
+      <li><FileText size={16} aria-hidden="true" /><b>Test notes</b><span className="lp-mono">Slack · planned</span></li>
+      <li><Link2 size={16} aria-hidden="true" /><b>Supplier datasheet</b><span className="lp-mono">PLM · planned</span></li>
     </ul> },
   { id: 'ask', n: '04', title: 'Ask, with citations', dir: 'fade', tone: 'slate',
     lead: 'Ask a question in plain language. The answer draws on the active workspace and names the sources it used and who owns each one, so you can open them and check.',
@@ -45,13 +45,13 @@ const steps: Step[] = [
       <div className="lp-cites"><span><b className="lp-mono">1</b>Interface Drawing</span><span><b className="lp-mono">2</b>Assembly Specification</span></div>
       <p className="lp-fine">No answer is guaranteed to be perfect. Check important details against the original.</p>
     </div> },
-  { id: 'analyze', n: '05', title: 'Catch and route conflicts', dir: 'slide-d',
-    lead: 'Footprint pulls the main assumptions and design decisions from every source and flags where they conflict, including EBOM against MBOM. Review the evidence, contact the owners in Slack or Teams, or let Footprint draft the engineering change order.',
+  { id: 'analyze', n: '05', title: 'Catch conflicts', dir: 'slide-d',
+    lead: 'Footprint pulls the main assumptions and design decisions from every source and flags where they conflict. Review the evidence and decide what to fix. Slack and Teams routing and change-order drafting are planned.',
     body: <div className="lp-conflict">
       <div><span className="lp-mono">Interface Drawing</span><strong>8<small>mm</small></strong></div>
       <div className="vs lp-mono">vs</div>
       <div className="hot"><span className="lp-mono">Assembly Specification</span><strong>10<small>mm</small></strong></div>
-      <p>Potential conflict — review required. Footprint AI flags it and routes it to the owners; your team decides which source is correct.</p>
+      <p>Potential conflict — review required. Footprint AI flags it; your team decides which source is correct.</p>
     </div> },
 ]
 
@@ -98,7 +98,7 @@ function HowItWorks() {
       <div className="lp-inner lp-hiw-hero-inner">
         <p className="lp-mono lp-eyebrow">How it works · five steps</p>
         <SplitHeading className="lp-mega" lines={[{ t: 'From scattered sources' }, { t: 'to one source of truth.', accent: true }]} />
-        <Reveal dir="none" delay={500} className="lp-lit lp-glass lp-hiw-sub"><p className="lp-lead">Set it up once and Footprint does the rest: from connected superfolders to a resolved conflict, with fewer roadblocks along the way.</p></Reveal>
+        <Reveal dir="none" delay={500} className="lp-lit lp-glass lp-hiw-sub"><p className="lp-lead">Set it up once and Footprint does the rest: from your first superfolder to a resolved conflict, with fewer roadblocks along the way.</p></Reveal>
       </div>
     </Stage>
     <section className="lp-journey-wrap" aria-label="The Footprint AI workflow"><div className="lp-inner"><Journey /></div></section>
@@ -107,7 +107,7 @@ function HowItWorks() {
       <div className="lp-inner">
         <p className="lp-mono lp-eyebrow">A note on control</p>
         <h2 id="lp-honest-h" className="lp-sr">Your tools stay yours</h2>
-        <WordReveal className="lp-statement lp-statement-dark" text="Your tools stay yours. Footprint connects to the systems of record you already use, with the access you authorize, and never rewrites your documents." />
+        <WordReveal className="lp-statement lp-statement-dark" text="Your tools stay yours. Footprint works alongside the systems of record you already use, and never rewrites your documents." />
         <Emerge from="left" delay={150}><p className="lp-body">Footprint complements PLM and PDM, and there is nothing new to learn. <Link to="/security" className="lp-textlink">Read the data boundaries <ArrowUpRight size={15} aria-hidden="true" /></Link></p></Emerge>
       </div>
     </Stage>

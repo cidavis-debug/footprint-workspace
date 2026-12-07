@@ -6,14 +6,17 @@ import { MarketingPage, Rail, Reveal, SplitHeading, Stage } from '@/components/l
 import { annualPrice, clampSeats, MAX_SEATS, MIN_SEATS, PLATFORM_FEE_PER_YEAR, SEAT_PER_MONTH, seatFeesPerYear, usd } from '@/lib/pricing'
 
 export const Route = createFileRoute('/pricing')({
-  head: () => pageHead('Pricing — Footprint AI', 'Draft pricing for Footprint AI: $60 per seat per month billed annually, plus a $6,000 per company yearly platform fee. A hypothesis to be tested in pilots.'),
+  head: () => pageHead('Pricing — Footprint AI', 'Pricing for Footprint AI: $60 per seat per month billed annually, plus a $6,000 per company yearly platform fee. Prices may change after design-partner pilots.'),
   component: Pricing,
 })
+
+/** Opens the visitor's own mail app; nothing is collected by the site. */
+const pilotMail = (seats: number) => `mailto:cameronid2005@gmail.com?subject=${encodeURIComponent('Footprint AI pilot request')}&body=${encodeURIComponent(`Company:\nSeats: about ${seats}\nWhat we would use it for:\n`)}`
 
 /** Example company sizes for the one price. Not tiers: only the seat count changes. */
 const sizes = [
   { seats: 25, blurb: 'A typical smaller team is about 20 to 30 seats.' },
-  { seats: 50, blurb: 'The average size our draft model assumes.' },
+  { seats: 50, blurb: 'The average size we plan around.' },
   { seats: 100, blurb: 'A larger company.' },
 ] as const
 
@@ -25,17 +28,17 @@ const rows: { label: string; vals: [string, string, string]; note?: string }[] =
   { label: 'Cited answers', vals: ['Included', 'Included', 'Included'] },
   { label: 'Engineering Change Radar', vals: ['Included', 'Included', 'Included'] },
   { label: 'Shared team access', vals: ['Roadmap', 'Roadmap', 'Roadmap'] },
-  { label: 'Superfolder live sync', vals: ['Roadmap', 'Roadmap', 'Roadmap'] },
+  { label: 'Superfolders (desktop app)', vals: ['Early build', 'Early build', 'Early build'] },
   { label: 'Slack and Teams routing', vals: ['Roadmap', 'Roadmap', 'Roadmap'] },
 ]
 
 const faq = [
-  { q: 'Are these final prices?', a: 'No. This is draft pricing, a hypothesis to be tested in pilots with hardware teams. It can change.' },
+  { q: 'Are these final prices?', a: 'Not yet. We will test pricing in pilots with hardware teams, and it can change.' },
   { q: 'What is a seat?', a: 'One engineer, program manager or reviewer who uploads documents, runs conflict checks or manages sources.' },
-  { q: 'What does the platform fee cover?', a: 'Onboarding, integrations, security and support, charged once per company each year. Live integrations are still on the roadmap.' },
+  { q: 'What does the platform fee cover?', a: 'Onboarding, integrations, security and support, charged once per company each year. Direct tool integrations are still being built.' },
   { q: 'Is there a pilot?', a: 'Design partners get a 60-day free pilot.' },
   { q: 'How do we pay?', a: 'There is no checkout in the app. Plans are arranged with the team and billed annually.' },
-  { q: 'What counts as a source?', a: 'Today, a file you upload or a web link you add. Connections to tools such as Drive, SharePoint, Jira, Confluence, Slack and PLM are on the roadmap.' },
+  { q: 'What counts as a source?', a: 'A file you upload, a web link you add, or a file in a folder watched by the desktop app (early build). Direct connections to Jira, Confluence, Slack and PLM are planned.' },
   { q: 'Does it replace our PLM or PDM?', a: 'No. Footprint is meant to complement the systems of record you already use, and it never rewrites your documents.' },
   { q: 'Who is Footprint AI built for?', a: 'Hardware engineering teams, starting with mid-size robotics and hardware companies, then drones, EV batteries, medical devices and industrial automation. Aerospace and defense are the long-term goal through on-prem and ITAR-compliant deployment.' },
 ]
@@ -53,12 +56,12 @@ function Pricing() {
       <Rail className="arc-rail-wide" />
       <div className="lp-price-hero-inner">
         <div>
-          <p className="lp-mono lp-eyebrow">Footprint AI pricing · draft</p>
+          <p className="lp-mono lp-eyebrow">Footprint AI pricing</p>
           <SplitHeading className="lp-mega" lines={[{ t: 'Pay per seat.' }, { t: 'One platform fee.', accent: true }]} />
         </div>
         <Reveal dir="none" delay={400} className="lp-lit lp-price-note lp-glass-light">
           <b>{usd(SEAT_PER_MONTH)} per seat per month, billed annually</b>
-          <p>Plus {usd(PLATFORM_FEE_PER_YEAR)} per company per year. Design partners get a 60-day free pilot. Draft pricing in USD, still to be tested.</p>
+          <p>Plus {usd(PLATFORM_FEE_PER_YEAR)} per company per year. Design partners get a 60-day free pilot.</p>
         </Reveal>
       </div>
       </div>
@@ -114,8 +117,11 @@ function Pricing() {
             <li><span>Platform fee</span><b>{usd(PLATFORM_FEE_PER_YEAR)}</b></li>
             <li><span>All-in per seat per year</span><b>{usd(annualPrice(seats) / seats)}</b></li>
           </ul>
-          <Link to="/demo" className="lp-btn lp-btn-primary">Try the demo <ArrowUpRight size={16} aria-hidden="true" /></Link>
-          <p className="lp-fine">Draft pricing, subject to change after design-partner pilots. No checkout in the app: pilots and plans are arranged with the team.</p>
+          <div className="lp-price-actions">
+            <a href={pilotMail(seats)} className="lp-btn lp-btn-primary">Request a pilot <ArrowUpRight size={16} aria-hidden="true" /></a>
+            <Link to="/demo" className="lp-btn lp-btn-ghost">Try the demo</Link>
+          </div>
+          <p className="lp-fine">Pricing may change after design-partner pilots. No checkout in the app: pilots and plans are arranged by email.</p>
         </div>
       </div>
     </Stage>

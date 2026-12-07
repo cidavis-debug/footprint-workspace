@@ -39,7 +39,7 @@ function Explorer() {
         {cur.sources.map(s => <li key={s.name}>{s.kind === 'link' ? <Link2 size={16} aria-hidden="true" /> : <FileText size={16} aria-hidden="true" />}<b>{s.name}</b><span className="lp-mono">{s.tag}</span></li>)}
       </ul>
       <p className="lp-scope"><b>{cur.sources.length} sources</b> in scope. A question asked here draws only on these{cur.level === 1 ? ' — not the parent workspace' : ''}.</p>
-      <p className="lp-fine">Illustrative example · names are not real data.</p>
+      <p className="lp-fine">Illustrative example · names are not real data; tool connections are planned.</p>
     </div>
   </div>
 }
@@ -53,7 +53,7 @@ function Collections() {
           <p className="lp-mono lp-eyebrow">Superfolders · connected knowledge</p>
           <SplitHeading className="lp-mega" lines={[{ t: 'Every source.' }, { t: 'One shared home.', accent: true }]} />
         </div>
-        <Reveal dir="slide-r" delay={400} className="lp-lit lp-glass-light"><p className="lp-lead">Workspaces keep programs apart. Sub-workspaces break them into parts. Superfolders connect the local documents and tools your sources live in. Try the structure below.</p></Reveal>
+        <Reveal dir="slide-r" delay={400} className="lp-lit lp-glass-light"><p className="lp-lead">Workspaces keep programs apart. Sub-workspaces break them into parts. Superfolders keep a workspace current from folders on your computer. Try the structure below.</p></Reveal>
       </div>
     </Stage>
 
@@ -63,32 +63,33 @@ function Collections() {
         <Reveal dir="slide-r" delay={120} className="arc-plate arc-f-slate lp-b-boundary">
           <p className="lp-mono lp-eyebrow">The boundary</p>
           <h2>The workspace is the boundary.</h2>
-          <p>Sources, questions and answers are scoped to the workspace you are in, and shared with your whole team. Superfolders and collections organize what is inside it. They are not separate permission groups.</p>
-          <div className="lp-glass lp-mini-glass"><b>Shared with your team</b><span>Team workspaces give every engineer the same source of truth.</span></div>
+          <p>Sources, questions and answers are scoped to the workspace you are in. Superfolders and collections organize what is inside it. They are not separate permission groups.</p>
+          <div className="lp-glass lp-mini-glass"><b>Team access is planned</b><span>Sharing a workspace with teammates is on the roadmap.</span></div>
         </Reveal>
         <Reveal dir="none" className="lp-b-sub">
           <p className="lp-mono lp-eyebrow">Sub-workspaces</p>
           <h3>Break a program into parts.</h3>
-          <p>Create a sub-workspace beneath any workspace, several levels deep. Each has its own superfolders and its own scope for questions, so Gearbox answers stay about the gearbox.</p>
+          <p>Create a sub-workspace beneath any workspace, several levels deep. Each has its own sources and its own scope for questions, so Gearbox answers stay about the gearbox.</p>
         </Reveal>
         <Reveal dir="slide-d" delay={140} className="lp-b-kinds">
           <p className="lp-mono lp-eyebrow">What goes in</p>
-          <h3>Files, links and tools.</h3>
-          <p>Local documents like Word files and OneNote notebooks, public web links, and connected tools such as Drive, SharePoint, Jira, Confluence, Slack, Teams and PLM, kept in sync by superfolders.</p>
+          <h3>Files, links and folders.</h3>
+          <p>Documents you upload, public web links, and folders watched by the desktop app (early build), including synced cloud folders. Direct connections to Jira, Confluence, Slack, Teams and PLM are planned.</p>
         </Reveal>
         <Reveal dir="slide-u" delay={100} className="lp-lit arc-plate arc-f-frost lp-b-status">
           <div>
             <p className="lp-mono lp-eyebrow">Foundations</p>
             <ul className="lp-checks">
               <li>Workspaces and sub-workspaces</li>
-              <li>Shared team workspaces, one home per program</li>
+              <li>Superfolders in the desktop app (early build)</li>
               <li>Search across every source in the active workspace</li>
             </ul>
           </div>
           <div>
-            <p className="lp-mono lp-eyebrow lp-planned">The platform</p>
+            <p className="lp-mono lp-eyebrow lp-planned">Planned</p>
             <ul className="lp-checks lp-checks-muted">
-              <li>Superfolders that auto-sync local folders, Word, OneNote, Drive, Jira and Confluence</li>
+              <li>Shared team workspaces</li>
+              <li>Direct Jira, Confluence, Slack and PLM connections</li>
               <li>Slack and Teams routing to the right owner</li>
               <li>EBOM-to-MBOM checks and change-order drafting</li>
             </ul>
@@ -102,7 +103,7 @@ function Collections() {
       <Rail className="arc-rail-wide" />
       <div className="lp-col-end-inner">
         <Emerge from="left"><h2 className="lp-h2">Simple structure. <span>Shared context.</span></h2></Emerge>
-        <Reveal dir="none"><p className="lp-body">Connect a superfolder once and Footprint keeps the program’s sources current, so your team spends less time hunting and more time building. <Link to="/how-it-works" className="lp-textlink lp-textlink-ink">Follow the full workflow <ArrowUpRight size={15} aria-hidden="true" /></Link></p></Reveal>
+        <Reveal dir="none"><p className="lp-body">Add a folder once in the desktop app and it keeps the program’s sources current, so you spend less time hunting and more time building. <Link to="/how-it-works" className="lp-textlink lp-textlink-ink">Follow the full workflow <ArrowUpRight size={15} aria-hidden="true" /></Link></p></Reveal>
       </div>
       </div>
     </section>

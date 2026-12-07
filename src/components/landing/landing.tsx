@@ -77,24 +77,24 @@ function Ingest() {
     <div className="lp-inner">
       <div className="lp-ingest-top">
         <Reveal dir="none" className="lp-ingest-title">
-          <p className="lp-mono lp-eyebrow">02 — Superfolders <span className="lp-roadmap">Roadmap</span></p>
+          <p className="lp-mono lp-eyebrow">02 — Superfolders</p>
           <h2 className="lp-h2" id="lp-ingest-h">Connect it all, <span>keep it in sync.</span></h2>
-          <p className="lp-body">Today you upload files and add links to a workspace.</p>
+          <p className="lp-body">Upload files and add links to a workspace, or let an early build of our Windows desktop app watch folders for you.</p>
         </Reveal>
         <Reveal dir="none" className="lp-lit lp-glass lp-spec">
-          <p className="lp-mono lp-spec-title">What superfolders will connect</p>
+          <p className="lp-mono lp-spec-title">What goes into a workspace</p>
           <dl>
-            <div><dt>Local</dt><dd>Folders, Word, OneNote</dd></div>
-            <div><dt>Cloud</dt><dd>Drive, OneDrive, SharePoint</dd></div>
-            <div><dt>Teams</dt><dd>Jira, Confluence, Slack, Teams</dd></div>
-            <div><dt>Systems</dt><dd>PLM, PDM and ERP</dd></div>
+            <div><dt>Local</dt><dd>Watched folders: PDF, Word, Excel, PowerPoint</dd></div>
+            <div><dt>Cloud</dt><dd>Synced Drive, OneDrive, SharePoint folders</dd></div>
+            <div><dt>Teams</dt><dd>Jira, Confluence, Slack, Teams (planned)</dd></div>
+            <div><dt>Systems</dt><dd>PLM, PDM and ERP (planned)</dd></div>
           </dl>
         </Reveal>
       </div>
       <div className="lp-steel lp-steel-dark lp-columns">
         <Reveal dir="none"><b>Workspaces</b><p>One home per program for its sources, questions and alerts. Shared team access is on the roadmap.</p></Reveal>
-        <Reveal dir="none"><b>Sub-workspaces</b><p>Break a program into subsystems, several levels deep, without losing the parent context.</p></Reveal>
-        <Reveal dir="none"><b>Superfolders <span className="lp-roadmap">Roadmap</span></b><p>Combine a local folder, a Word doc, a OneNote notebook and a Slack channel. Footprint tracks them and stays up to date.</p></Reveal>
+        <Reveal dir="none"><b>Sub-workspaces</b><p>Break a program into subsystems, several levels deep, each with its own files, questions and alerts.</p></Reveal>
+        <Reveal dir="none"><b>Superfolders</b><p>Choose folders on your computer. The desktop app uploads new and changed files, so the workspace stays current.</p></Reveal>
       </div>
     </div>
   </Stage>
