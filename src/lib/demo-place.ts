@@ -4,7 +4,7 @@ type Size = { width: number; height: number }
 
 const GAP = 16
 const EDGE = 12
-const BOTTOM = 56 // the demo banner
+const BOTTOM = 12
 const TOP = 76 // the app header
 
 const clamp = (n: number, min: number, max: number) => Math.min(Math.max(n, min), Math.max(min, max))

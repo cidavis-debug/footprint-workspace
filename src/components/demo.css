@@ -1,8 +1,14 @@
 /* Demo-only chrome (anonymous visitors). Uses the app shell's colour variables. */
-.ax[data-demo="true"] { padding-bottom: 34px; }
-.demo-badge { padding: 3px 10px; border-radius: 999px; background: var(--orange, #ff5e00); color: #fff; font-size: 12px; font-weight: 600; }
-.demo-banner { position: fixed; z-index: 54; left: 0; right: 0; bottom: 0; display: flex; justify-content: center; align-items: center; gap: 12px; padding: 7px 12px; background: #12151b; color: #f4f6f8; font-size: 12px; text-align: center; }
-.demo-banner .demo-link { color: #ffb184; }
+.demo-tab { position: relative; flex-shrink: 0; }
+.demo-badge { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px 5px 12px; border: 0; border-radius: 999px; background: var(--orange, #ff5e00); color: #fff; font: 600 12px Geist, sans-serif; white-space: nowrap; cursor: pointer; box-shadow: 0 8px 20px -10px rgba(255, 94, 0, .8), inset 0 1px 0 rgba(255, 255, 255, .35); }
+.demo-badge-sub { font-weight: 400; opacity: .92; }
+.demo-badge-sub::before { content: "·"; margin-right: 6px; }
+.demo-badge svg { transition: transform .2s; }
+.demo-badge[aria-expanded="true"] svg { transform: rotate(180deg); }
+.demo-pop { position: absolute; z-index: 95; top: calc(100% + 10px); right: 0; width: min(270px, calc(100vw - 24px)); padding: 14px; border-radius: 16px; background: #f7f8fa; color: #12151b; box-shadow: 0 30px 70px -20px rgba(0, 0, 0, .55), inset 0 0 0 1px rgba(18, 21, 27, .08); font-size: 13px; line-height: 1.5; text-align: left; }
+.demo-pop p { margin: 0 0 10px; }
+/* The header has to sit above the panels for the tab's menu to show over them. */
+.ax[data-demo="true"] .ax-top { z-index: 66; }
 
 .demo-spot { position: fixed; z-index: 80; pointer-events: none; border-radius: 16px; box-shadow: 0 0 0 3px #ff5e00, 0 0 0 9999px rgba(18, 21, 27, .38); transition: top .2s, left .2s, width .2s, height .2s; }
 .demo-card { position: fixed; z-index: 90; width: min(340px, calc(100vw - 24px)); max-height: calc(100vh - 96px); overflow: auto; padding: 18px; border-radius: 18px; background: #f7f8fa; color: #12151b; box-shadow: 0 30px 70px -20px rgba(0, 0, 0, .55), inset 0 0 0 1px rgba(18, 21, 27, .08); font-size: 14px; line-height: 1.5; }
@@ -21,10 +27,11 @@
 .demo-link { padding: 4px 6px; background: transparent; color: #5b6472; text-decoration: underline; }
 .demo-note { color: #5b6472; font-size: 13px; }
 .demo-choices { display: flex; flex-wrap: wrap; gap: 8px; }
-.demo-card button:focus-visible, .demo-banner button:focus-visible { outline: 2px solid #ff5e00; outline-offset: 2px; }
-@media (max-width: 760px) { .ax[data-demo="true"] { padding-bottom: 48px; } .demo-card { width: calc(100vw - 24px); max-height: 46vh; padding: 14px; } }
+.demo-card button:focus-visible, .demo-tab button:focus-visible { outline: 2px solid #ff5e00; outline-offset: 2px; }
+@media (max-width: 760px) { .demo-card { width: calc(100vw - 24px); max-height: 46vh; padding: 14px; } }
+@media (max-width: 1040px) { .demo-badge-sub { display: none; } }
 /* Phones: keep the workspace list on screen and its names readable while touring the hierarchy. */
-@media (max-width: 880px) { .ax[data-demo="true"] .ax-top { z-index: 5; } .ax[data-demo="true"] .ax-picker-panel { position: fixed; left: 12px; right: 12px; top: 64px; width: auto; max-height: 40vh; overflow: auto; } .ax[data-demo="true"] .ax-mobile-ws .ax-picker-panel button { max-width: none; } }
+@media (max-width: 880px) { .ax[data-demo="true"] .ax-picker-panel { position: fixed; left: 12px; right: 12px; top: 64px; width: auto; max-height: 40vh; overflow: auto; } .ax[data-demo="true"] .ax-mobile-ws .ax-picker-panel button { max-width: none; } }
 /* Evidence step: the two quotes of an alert next to each other when there is room. */
 @media (min-width: 900px) { .ax[data-demo="true"] .radar-alert details > div { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: start; } .ax[data-demo="true"] .radar-alert details > div > * { margin: 0; } }
 @media (prefers-reduced-motion: reduce) { .demo-spot { transition: none; } }

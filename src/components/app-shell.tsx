@@ -5,7 +5,7 @@ import { Mark } from '@/components/landing/shared'
 import { entryReady } from '@/components/app/entry'
 import { WorkspacePicker, type WorkspaceNode } from '@/components/workspace-picker'
 import { WorkspaceTree } from '@/components/workspace-tree'
-import { DemoOverlay } from '@/components/demo-tour'
+import { DemoOverlay, DemoTab } from '@/components/demo-tour'
 import { useAuth } from '@/hooks/use-auth'
 import { discardDemoData } from '@/lib/demo-start'
 import { clearDemo } from '@/lib/demo-state'
@@ -91,7 +91,7 @@ export function AppShell({ workspaces, value, onChange, onCreate, busy, mode, em
         {email && <span className="ax-avatar" title={email} aria-hidden="true">{initials}</span>}
         {email && <span className="ax-email">{email}</span>}
         {demoUser
-          ? <><span className="demo-badge">Demo</span><button type="button" className="ax-signout" onClick={() => void exitDemo()}>Exit demo</button></>
+          ? <><DemoTab userId={demoUser} /><button type="button" className="ax-signout" onClick={() => void exitDemo()}>Exit demo</button></>
           : onSignOut && <button type="button" className="ax-signout" onClick={onSignOut}>Log out</button>}
       </div>
     </header>

@@ -1,5 +1,6 @@
 /** Demo-only chrome: the "nothing is saved" banner and the guided walkthrough. Presentational apart from navigation. */
 import { useNavigate } from '@tanstack/react-router'
+import { ChevronDown } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { placeCard, type Rect } from '@/lib/demo-place'
 import { DEMO_BRANCHES, DEMO_QUESTION, DEMO_VOLTAGE_ALERT_TITLE } from '@/lib/demo-seed'
@@ -17,7 +18,7 @@ export const DEMO_STEPS: Step[] = [
   { id: 'evidence', title: 'Evidence', body: 'The spec says 24 V. The design review says 12 V. Compare both quotes, or open either file from the chips below.', target: [`article[aria-label="${DEMO_VOLTAGE_ALERT_TITLE}"]`] },
   { id: 'ask', title: 'Ask', body: 'The question is typed for you. Press send for a live answer, then click a citation to check it.', target: ['.ax-composer'] },
   { id: 'updates', title: 'Updates', body: 'A revised spec arrives with the same file name. Upload it and Footprint re-analyzes it live and lists what changed on Radar.' },
-  { id: 'explore', title: 'Explore', body: 'That’s the tour. Try anything you like; nothing here is saved. You can replay the tour from the bar at the bottom.', next: 'Finish' },
+  { id: 'explore', title: 'Explore', body: 'That’s the tour. Try anything you like; nothing here is saved. You can replay the tour from the Demo tab at the top.', next: 'Finish' },
 ]
 
 const UPLOAD_TEXT: Record<DemoUpload, string> = {
@@ -65,7 +66,7 @@ function useEscapeToClose() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape' || e.defaultPrevented) return
-      if (document.querySelector('[aria-modal="true"], [role="dialog"]:not(.demo-card), [role="menu"], .ax-picker-panel, .ax-newform')) return
+      if (document.querySelector('[aria-modal="true"], [role="dialog"]:not(.demo-card), [role="menu"], .ax-picker-panel, .ax-newform, .demo-pop')) return
       updateDemo({ tourOpen: false })
     }
     window.addEventListener('keydown', onKey, true)
@@ -150,21 +151,40 @@ function Tour({ demo }: { demo: DemoState }) {
   </>
 }
 
-/** Rendered by AppShell for anonymous users only. */
+/** The walkthrough. Rendered by AppShell for anonymous users only. */
 export function DemoOverlay({ userId }: { userId: string }) {
   const demo = useDemoState()
   const mine = demo && demo.userId === userId && demo.workspaceId ? demo : null
+  return mine?.tourOpen ? <Tour demo={mine} /> : null
+}
+
+/** The small "Demo" tab in the app header: the not-saved and confidentiality notes, and the tour replay. */
+export function DemoTab({ userId }: { userId: string }) {
+  const demo = useDemoState()
+  const mine = demo && demo.userId === userId && demo.workspaceId ? demo : null
   const navigate = useNavigate()
+  const [open, setOpen] = useState(false)
+  const root = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!open) return
+    const onDoc = (e: MouseEvent) => { if (!root.current?.contains(e.target as Node)) setOpen(false) }
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false) }
+    document.addEventListener('mousedown', onDoc); document.addEventListener('keydown', onKey)
+    return () => { document.removeEventListener('mousedown', onDoc); document.removeEventListener('keydown', onKey) }
+  }, [open])
   const replay = () => {
     if (!mine) return
+    setOpen(false)
     updateDemo({ tourOpen: true, step: 0, goto: mine.workspaceId })
     void navigate({ to: '/app', search: { workspace: mine.workspaceId, sources: true } })
   }
-  return <>
-    <div className="demo-banner" role="note">
-      <span>Demo mode: nothing you do here is saved. Don’t upload real or confidential files.</span>
-      {mine && !mine.tourOpen && <button type="button" className="demo-link" onClick={replay}>Replay tour</button>}
-    </div>
-    {mine?.tourOpen && <Tour demo={mine} />}
-  </>
+  return <div className="demo-tab" ref={root}>
+    <button type="button" className="demo-badge" aria-expanded={open} aria-controls="demo-pop" onClick={() => setOpen(o => !o)}>
+      <span>Demo</span><span className="demo-badge-sub">nothing is saved</span><ChevronDown size={13} aria-hidden="true" />
+    </button>
+    {open && <div id="demo-pop" className="demo-pop">
+      <p role="note">Demo mode: nothing you do here is saved. Don’t upload real or confidential files.</p>
+      {mine && <button type="button" className="demo-primary" onClick={replay}>Replay tour</button>}
+    </div>}
+  </div>
 }

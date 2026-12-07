@@ -42,7 +42,7 @@ vi.mock('@/components/app/entry', () => ({ entryReady: () => {} }))
 
 import { Route } from '@/routes/demo'
 import { AppShell } from '@/components/app-shell'
-import { DemoOverlay, DEMO_STEPS } from '@/components/demo-tour'
+import { DemoOverlay, DemoTab, DEMO_STEPS } from '@/components/demo-tour'
 import { reportDemoAnalysis, useDemoUpload, useDemoWorkspace } from '@/lib/demo-app'
 import { placeCard } from '@/lib/demo-place'
 import { DEMO_ALERTS, DEMO_SOURCES, DEMO_SPEC_FILE } from '@/lib/demo-seed'
@@ -173,10 +173,13 @@ describe('/demo route', () => {
 describe('walkthrough', () => {
   it('moves through seven steps, navigating where needed, and can be skipped and replayed', () => {
     beginDemo('anon-1', 'ws-1', 'ws-power')
-    render(<DemoOverlay userId="anon-1" />)
+    render(<><DemoTab userId="anon-1" /><DemoOverlay userId="anon-1" /></>)
     expect(DEMO_STEPS.map(x => x.id)).toEqual(['sources', 'workspaces', 'radar', 'evidence', 'ask', 'updates', 'explore'])
     expect(screen.getByText('Step 1 of 7')).toBeInTheDocument()
-    expect(screen.getByRole('note')).toHaveTextContent('Demo mode: nothing you do here is saved.')
+    const openTab = () => fireEvent.click(screen.getByRole('button', { name: /nothing is saved/ }))
+    openTab()
+    expect(screen.getByRole('note')).toHaveTextContent('Demo mode: nothing you do here is saved. Don’t upload real or confidential files.')
+    openTab()
     const click = (name: string) => fireEvent.click(screen.getByRole('button', { name }))
     click('Next')
     expect(screen.getByRole('heading', { name: 'Workspaces' })).toBeInTheDocument()
@@ -197,6 +200,7 @@ describe('walkthrough', () => {
     expect(screen.getByText('Step 5 of 7')).toBeInTheDocument()
     click('Skip tour')
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    openTab()
     click('Replay tour')
     expect(screen.getByText('Step 1 of 7')).toBeInTheDocument()
     expect(h.navigate).toHaveBeenLastCalledWith({ to: '/app', search: { workspace: 'ws-1', sources: true } })
