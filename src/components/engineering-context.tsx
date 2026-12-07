@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { Badge, Button, Input } from '@/design-system/footprint-0a8b1a'
 import { supabase } from '@/integrations/supabase/client'
 import { confidenceLabel } from '@/lib/claim-confidence'
+import { bySeverity } from '@/lib/engineering-data'
 import { truncationNotices } from '@/lib/truncation'
 
 export type Claim = { id: string; type: string; subject: string; attribute: string; value: string; unit: string | null; evidence_excerpt: string; confidence: number }
@@ -88,7 +89,7 @@ export function EngineeringAlerts({ workspaceId, refreshKey }: { workspaceId: st
     setAlerts([]); setError('')
     if (!workspaceId) return
     let cancelled = false
-    void supabase.from('engineering_alerts').select('id, alert_type, severity, title, summary, status, new_claim_id, related_claim_id').eq('workspace_id', workspaceId).eq('status', 'open').order('created_at', { ascending: false }).then(({ data, error: failure }) => { if (!cancelled) { setAlerts(data ?? []); if (failure) setError('Could not load engineering review suggestions.') } })
+    void supabase.from('engineering_alerts').select('id, alert_type, severity, title, summary, status, new_claim_id, related_claim_id').eq('workspace_id', workspaceId).eq('status', 'open').order('created_at', { ascending: false }).then(({ data, error: failure }) => { if (!cancelled) { setAlerts(bySeverity(data ?? [])); if (failure) setError('Could not load engineering review suggestions.') } })
     return () => { cancelled = true }
   }, [workspaceId, refreshKey])
   const setStatus = async (id: string, status: 'reviewed' | 'resolved' | 'dismissed') => {

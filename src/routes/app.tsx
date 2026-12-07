@@ -5,6 +5,7 @@ import { Button, Input } from '@/design-system/apple-inspired-bec754'
 import { ArrowUp, ChevronRight, Copy, Ellipsis, Eye, FilePlus2, FileText, History, Link2, Paperclip, Plus, RotateCw, Search, SlidersHorizontal, Sparkles, SquarePen, Square, Trash2, X } from 'lucide-react'
 import { entryReady } from '@/components/app/entry'
 import { ChatMarkdown } from '@/components/chat-markdown'
+import { needsPolling, sourceIndicator } from '@/lib/source-status'
 import { partialTextFooter } from '@/lib/chat-partial'
 import { ACCEPT_ATTR, extractText, isSupported, ExtractError } from '@/lib/extract-text'
 import { historyDate, pairMessages, type ConversationSummary } from '@/lib/conversation-history'
@@ -38,12 +39,6 @@ export const Route = createFileRoute('/app')({ ssr: false, validateSearch: (s: R
 function keepAnalysisMeta(metadata: unknown) {
   const m = metadata && typeof metadata === 'object' ? metadata as Record<string, unknown> : {}
   return { ...(typeof m['analyzed_hash'] === 'string' ? { analyzed_hash: m['analyzed_hash'] } : {}), ...(typeof m['analysis_version'] === 'number' ? { analysis_version: m['analysis_version'] } : {}) }
-}
-
-function sourceStatus(status: string): 'indexed' | 'processing' | 'reference' {
-  if (status === 'ready' || status === 'indexed') return 'indexed'
-  if (status === 'error') return 'reference'
-  return 'processing'
 }
 
 function Workspace() {
@@ -94,6 +89,7 @@ function Workspace() {
   const linkQueue = useRef<Promise<unknown>>(Promise.resolve())
   const loadLinkRef = useRef<((id: string) => Promise<void>) | null>(null)
   const [analyzing, setAnalyzing] = useState<string | null>(null)
+  const [queued, setQueued] = useState<string[]>([])
   const [bulk, setBulk] = useState('')
   const [alertKey, setAlertKey] = useState(0)
   const fileInput = useRef<HTMLInputElement>(null)
@@ -170,6 +166,26 @@ function Workspace() {
     return () => { cancelled = true }
   }, [activeWorkspace])
 
+  // Keep the list, statuses and review suggestions fresh without a manual refresh while a source is being read or analyzed.
+  const queuedCount = queued.length
+  const sourcesRef = useRef(sources); sourcesRef.current = sources
+  const polling = needsPolling(sources, queuedCount)
+  useEffect(() => {
+    if (!activeWorkspace || !polling) return
+    let cancelled = false
+    const timer = setInterval(() => {
+      void supabase.from('sources').select('id, title, source_type, status, collection_id, engineering_analysis_status, engineering_summary').eq('workspace_id', activeWorkspace).order('created_at').then(({ data }) => {
+        if (cancelled || currentWorkspace.current !== activeWorkspace || !data) return
+        const before = sourcesRef.current
+        if (JSON.stringify(before) === JSON.stringify(data)) return
+        const finished = data.some(n => { const o = before.find(x => x.id === n.id); return o && o.engineering_analysis_status !== n.engineering_analysis_status && n.engineering_analysis_status === 'complete' })
+        setSources(data)
+        if (finished) setAlertKey(k => k + 1)
+      })
+    }, 4000)
+    return () => { cancelled = true; clearInterval(timer) }
+  }, [activeWorkspace, polling])
+
   const visibleSources = useMemo(() => {
     const query = search.trim().toLowerCase()
     return query ? sources.filter(s => s.title.toLowerCase().includes(query)) : sources
@@ -245,7 +261,8 @@ function Workspace() {
 
   // One analysis at a time: each source is compared with the claims of every source analyzed before it, so uploading several files at once can't miss pairs.
   const analyze = (id: string) => {
-    const run = analysisQueue.current.then(() => runAnalysis(id))
+    setQueued(q => q.includes(id) ? q : [...q, id])
+    const run = analysisQueue.current.then(() => runAnalysis(id)).finally(() => setQueued(q => q.filter(x => x !== id)))
     analysisQueue.current = run.catch(() => undefined)
     return run
   }
@@ -425,14 +442,14 @@ function Workspace() {
     <ul className="ax-src-list">
       {visibleSources.length > 0
         ? visibleSources.map(src => {
-            const st = sourceStatus(src.status), open = expanded === src.id
+            const open = expanded === src.id, ind = sourceIndicator(src, queued.includes(src.id))
             return <li key={src.id} className="ax-src" data-open={open}>
               <div className="ax-src-row">
                 <button type="button" className="ax-src-main-btn" aria-expanded={open} onClick={() => setExpanded(e => e === src.id ? null : src.id)}>
                   <ChevronRight size={14} className="ax-chev" aria-hidden="true" />
                   <span className="ax-src-icon">{isLink(src.source_type) ? <Link2 size={15} aria-hidden="true" /> : <FileText size={15} aria-hidden="true" />}</span>
                   <b title={src.title}>{src.title}</b>
-                  <i className="ax-dot" data-status={st} title={statusLabel(st)} aria-label={statusLabel(st)} />
+                  <i className="ax-dot" data-status={ind.state} role="img" title={ind.label} aria-label={ind.label} />
                 </button>
                 <div className="ax-menu-wrap">
                   <button type="button" className="ax-iconbtn ax-menu-trigger" aria-label={`Actions for ${src.title}`} aria-haspopup="menu" aria-expanded={menu === src.id} onClick={() => setMenu(m => m === src.id ? null : src.id)}><Ellipsis size={16} aria-hidden="true" /></button>
@@ -446,7 +463,7 @@ function Workspace() {
               </div>
               {open && <div className="ax-src-detail">
                 <button type="button" className="ax-linkbtn" onClick={() => setPreviewId(src.id)}><Eye size={13} aria-hidden="true" /> Preview text</button>
-                <p className="lp-mono ax-src-meta">{isLink(src.source_type) ? 'Link' : 'File'} · {statusLabel(st)}</p>
+                <p className="lp-mono ax-src-meta">{isLink(src.source_type) ? 'Link' : 'File'} · {ind.label}</p>
                 {src.status === 'ready'
                   ? <SourceEngineering sourceId={src.id} status={src.engineering_analysis_status} summary={src.engineering_summary} busy={analyzing === src.id} onReanalyze={() => void analyze(src.id)} defaultOpen />
                   : <p className="ax-note">{isLink(src.source_type) ? (src.status === 'error' ? 'Could not read this page. Try “Re-fetch page” from the ⋯ menu, or save it as a PDF and upload that.' : 'Reading the page…') : 'Engineering analysis is available once the source has readable text.'}</p>}
@@ -528,7 +545,6 @@ function Workspace() {
   </AppShell>
 }
 
-function statusLabel(s: 'indexed' | 'processing' | 'reference') { return s === 'indexed' ? 'Indexed' : s === 'processing' ? 'Processing' : 'Reference' }
 
 /** Matte prompt bar: Enter sends, Shift+Enter inserts a newline. Send turns into Stop while a request is running. */
 function PromptBar({ onSend, onUpload, onAddLink, asking, onStop, placeholder }: { onSend: (q: string) => void; onUpload: () => void; onAddLink: () => void; asking: boolean; onStop: () => void; placeholder: string }) {
