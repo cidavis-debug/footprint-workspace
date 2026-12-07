@@ -410,6 +410,9 @@
   .ax-mobile-ws { min-width: 0; } .ax-mobile-ws button { max-width: 92px; padding-inline: 8px; font-size: 13px; }
 }
 
+/* Slide-over sources sit on top of the chat, so the glass has to be solid enough to read. */
+@media (max-width: 1180px) { .ax-right .ax-sources.ax-glass { background: linear-gradient(145deg, #f9fafb, #eef0f3); } }
+
 /* Chat toolbar + conversation history */
 .ax-chat-bar { flex-shrink: 0; padding-top: 10px; }
 .ax-chat-bar-inner { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }

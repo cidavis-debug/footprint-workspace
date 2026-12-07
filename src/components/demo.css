@@ -16,6 +16,8 @@
 .demo-card p { margin: 0 0 10px; }
 .demo-kicker { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: #5b6472; }
 .demo-status { color: #5b6472; font-size: 13px; }
+.demo-progress { margin: 10px 0 0; }
+.demo-progress .demo-status { margin: 8px 0 0; }
 .demo-dots { display: flex; gap: 6px; margin: 10px 0; }
 .demo-dots i { width: 7px; height: 7px; border-radius: 50%; background: #c6cbd3; }
 .demo-dots i[data-on="true"] { background: #ff5e00; }
@@ -32,6 +34,8 @@
 @media (max-width: 1040px) { .demo-badge-sub { display: none; } }
 /* Phones: keep the workspace list on screen and its names readable while touring the hierarchy. */
 @media (max-width: 880px) { .ax[data-demo="true"] .ax-picker-panel { position: fixed; left: 12px; right: 12px; top: 64px; width: auto; max-height: 40vh; overflow: auto; } .ax[data-demo="true"] .ax-mobile-ws .ax-picker-panel button { max-width: none; } }
+/* Narrow phones: the Demo tab needs the room, so the workspace button shows as its folder icon. */
+@media (max-width: 430px) { .ax[data-demo="true"] .ax-mobile-ws .ax-picker-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }
 /* Evidence step: the two quotes of an alert next to each other when there is room. */
 @media (min-width: 900px) { .ax[data-demo="true"] .radar-alert details > div { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: start; } .ax[data-demo="true"] .radar-alert details > div > * { margin: 0; } }
 @media (prefers-reduced-motion: reduce) { .demo-spot { transition: none; } }
