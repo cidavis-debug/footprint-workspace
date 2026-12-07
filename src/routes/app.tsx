@@ -90,6 +90,7 @@ function Workspace() {
   const loadLinkRef = useRef<((id: string) => Promise<void>) | null>(null)
   const [analyzing, setAnalyzing] = useState<string | null>(null)
   const [queued, setQueued] = useState<string[]>([])
+  const [dragging, setDragging] = useState(false)
   const [bulk, setBulk] = useState('')
   const [alertKey, setAlertKey] = useState(0)
   const fileInput = useRef<HTMLInputElement>(null)
@@ -391,6 +392,21 @@ function Workspace() {
   }
 
   const openUpload = () => fileInput.current?.click()
+  // Drag-and-drop: dropping files on the chat or the sources panel uses the same multi-file upload path.
+  const hasFiles = (e: React.DragEvent) => Array.from(e.dataTransfer?.types ?? []).includes('Files')
+  const dropProps = {
+    onDragOver: (e: React.DragEvent) => { if (!hasFiles(e)) return; e.preventDefault(); if (!dragging) setDragging(true) },
+    onDragLeave: (e: React.DragEvent) => { if (!(e.currentTarget as HTMLElement).contains(e.relatedTarget as Node | null)) setDragging(false) },
+    onDrop: (e: React.DragEvent) => {
+      if (!hasFiles(e)) return
+      e.preventDefault(); setDragging(false)
+      if (busy || !activeWorkspace) { setNotice('Wait for the current upload to finish, then drop again.'); return }
+      const all = Array.from(e.dataTransfer.files)
+      const ok = all.filter(f => isSupported(f.name))
+      if (all.length > ok.length) setNotice(`Ignored ${all.length - ok.length} unsupported file${all.length - ok.length === 1 ? '' : 's'}. Supported: PDF, DOCX, PPTX, XLSX, CSV/TSV, JSON, VTT, Markdown, text.`)
+      if (ok.length) void uploadFiles(ok)
+    },
+  }
   const openLink = () => { setLinkOpen(true); setSourcesOpen(true); setRightCollapsed(false) }
 
   const createWorkspace = async (name: string, parentId: string | null) => {
@@ -407,7 +423,7 @@ function Workspace() {
 
   const statusLine = dataLoading ? 'Loading your workspace…' : workspaces.length > 0 ? `Answering from “${workspaces.find(w => w.id === activeWorkspace)?.name ?? 'Personal'}” sources.` : 'Create a workspace to bring your team’s sources together.'
   const isLink = (t: string) => t === 'link' || t === 'url'
-  const sourcesPanel = <aside className="ax-glass ax-sources" aria-label="Sources">
+  const sourcesPanel = <aside className="ax-glass ax-sources" data-dragging={dragging} aria-label="Sources" {...dropProps}>
     <div className="ax-src-head">
       <div className="ax-panel-head"><h2>Sources</h2><span className="ax-count lp-mono">{sources.length}</span><button type="button" className="ax-iconbtn ax-close" aria-label="Close sources" onClick={() => setSourcesOpen(false)}><X size={16} aria-hidden="true" /></button></div>
       <label className="ax-search"><Search size={15} aria-hidden="true" /><input aria-label="Search sources" placeholder="Search sources" value={search} onChange={e => setSearch(e.target.value)} /></label>
@@ -489,7 +505,8 @@ function Workspace() {
   </aside>
 
   return <AppShell workspaces={workspaces} value={activeWorkspace} onChange={setActiveWorkspace} onCreate={createWorkspace} busy={busy} mode="ask" email={user.email ?? null} onSources={() => setSourcesOpen(o => !o)} onSignOut={signOut} right={sourcesPanel} rightOpen={sourcesOpen} onRightClose={() => setSourcesOpen(false)} rightCollapsed={rightCollapsed} onToggleRight={() => setRightCollapsed(c => !c)}>
-    <main className="ax-chat" ref={mainRef}>
+    <main className="ax-chat" ref={mainRef} data-dragging={dragging} {...dropProps}>
+      {dragging && <div className="ax-dropzone" aria-hidden="true"><span>Drop files to add them to this workspace</span></div>}
       <div className="ax-chat-bar">
         <div className="ax-column ax-chat-bar-inner">
           <button type="button" className="ax-chat-tool" onClick={newChat} disabled={!activeWorkspace || (thread.length === 0 && !conversationId)}><SquarePen size={15} aria-hidden="true" /> New chat</button>
