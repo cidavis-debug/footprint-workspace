@@ -1,6 +1,6 @@
 import JSZip from 'jszip'
 import { describe, expect, it } from 'vitest'
-import { delimitedToText, finalize, isSupported, jsonToText, MAX_TEXT_CHARS, parseDelimited, pptxToText, sheetsToText, vttToText } from '@/lib/extract-text'
+import { delimitedToText, extractText, finalize, NeedsVisionError, isSupported, jsonToText, MAX_TEXT_CHARS, parseDelimited, pptxToText, sheetsToText, vttToText } from '@/lib/extract-text'
 import { engineeringPrompt, type EngineeringSource } from '@/lib/engineering-data'
 
 const slideXml = (...lines: string[]) =>
@@ -57,5 +57,9 @@ describe('extract-text', () => {
     expect(jsonToText(slack)).toBe('[2025-12-01 14:03] Ana: Bus is 24 V\n[2025-12-01 14:04] U2: ok')
     expect(jsonToText('{"a":{"b":[1,"x"]},"c":null}')).toBe('a.b[0]: 1\na.b[1]: x')
     expect(() => jsonToText('not json')).toThrow()
+  })
+  it('flags images for AI reading and recognises their extensions', async () => {
+    for (const n of ['a.png', 'b.JPG', 'c.jpeg', 'd.webp']) expect(isSupported(n)).toBe(true)
+    await expect(extractText(new File([new Uint8Array([1, 2, 3])], 'scan.png', { type: 'image/png' }))).rejects.toBeInstanceOf(NeedsVisionError)
   })
 })

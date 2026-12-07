@@ -8,7 +8,9 @@ import { ChatMarkdown } from '@/components/chat-markdown'
 import { answerToMarkdown } from '@/lib/citation-markers'
 import { needsPolling, sourceIndicator } from '@/lib/source-status'
 import { partialTextFooter } from '@/lib/chat-partial'
-import { ACCEPT_ATTR, extractText, isSupported, ExtractError } from '@/lib/extract-text'
+import { ACCEPT_ATTR, extractText, finalize, isSupported, ExtractError, NeedsVisionError } from '@/lib/extract-text'
+import { readScannedFile } from '@/lib/vision.functions'
+import { VISION_LABEL, VISION_MAX_BYTES, visionMimeFor } from '@/lib/vision-core'
 import { historyDate, pairMessages, type ConversationSummary } from '@/lib/conversation-history'
 import { classifyUpload, sha256Hex, storedVersion } from '@/lib/upload-dedupe'
 import { askFootprint, type Citation } from '@/lib/ask.functions'
@@ -82,6 +84,7 @@ function Workspace() {
   const [focusSource, setFocusSource] = useState<string | null>(null)
   const askFn = useServerFn(askFootprint)
   const analyzeFn = useServerFn(analyzeEngineeringSource)
+  const visionFn = useServerFn(readScannedFile)
   const fetchLinkFn = useServerFn(fetchLinkContent)
   const [fetchingLink, setFetchingLink] = useState<string | null>(null)
   const [previewId, setPreviewId] = useState<string | null>(null)
@@ -300,15 +303,28 @@ function Workspace() {
     if (decision.kind === 'same-name' && batch) { setBusy(false); setNotice(`Skipped “${file.name}”: a different file with this name is already in the workspace. Upload it on its own to replace it.`); return 'skipped' }
     if (decision.kind === 'same-name' && !window.confirm(`“${decision.existing.title}” is already in this workspace, and this file is different.\n\nOK: replace it with this new version (its analysis will be re-run).\nCancel: don’t upload.`)) { setBusy(false); setNotice('Upload cancelled.'); return 'skipped' }
     setNotice(`Reading “${file.name}”…`)
-    let extracted: { text: string; truncated: boolean; originalChars?: number }
-    try { extracted = await extractText(file) } catch (e) { setBusy(false); setNotice(e instanceof ExtractError ? `“${file.name}”: ${e.message}` : 'Could not read this file.'); return 'failed' }
+    let extracted: { text: string; truncated: boolean; originalChars?: number; aiRead?: boolean }
+    try { extracted = await extractText(file) } catch (e) {
+      if (e instanceof NeedsVisionError) {
+        try {
+          const mime = visionMimeFor(file.name)
+          if (!mime) throw new Error('This file type cannot be read with AI.')
+          if (file.size > VISION_MAX_BYTES) throw new Error('Scanned and image files must be 10 MB or smaller for AI reading.')
+          setNotice(`Reading “${file.name}” with AI (scanned/image text)…`)
+          const r = await visionFn({ data: { mime, data: await toBase64(file) } })
+          if (r.error) throw new Error(r.error)
+          extracted = { ...finalize(`${VISION_LABEL}
+${r.text}`), aiRead: true }
+        } catch (v) { setBusy(false); setNotice(`“${file.name}”: ${v instanceof Error ? v.message : 'Could not read this file.'}`); return 'failed' }
+      } else { setBusy(false); setNotice(e instanceof ExtractError ? `“${file.name}”: ${e.message}` : 'Could not read this file.'); return 'failed' }
+    }
     setNotice(`Uploading “${file.name}”…`)
     const path = `${workspaceId}/${crypto.randomUUID()}-${file.name.replace(/[^\w.-]+/g, '_')}`
     const { error: upErr } = await supabase.storage.from('sources').upload(path, file, { contentType: file.type || undefined })
     if (upErr) { setBusy(false); setNotice(`Upload failed: ${upErr.message}`); return 'failed' }
     const columns = 'id, title, source_type, status, collection_id, engineering_analysis_status, engineering_summary'
-    const baseMeta = { size: file.size, mime: file.type, ...(hash ? { content_hash: hash } : {}), ...(extracted.truncated ? { truncated: true, ...(extracted.originalChars ? { original_chars: extracted.originalChars } : {}) } : {}) }
-    const longNote = extracted.truncated ? ' (very long; only the first part is searchable)' : ''
+    const baseMeta = { size: file.size, mime: file.type, ...(extracted.aiRead ? { ai_read: true } : {}), ...(hash ? { content_hash: hash } : {}), ...(extracted.truncated ? { truncated: true, ...(extracted.originalChars ? { original_chars: extracted.originalChars } : {}) } : {}) }
+    const longNote = `${extracted.aiRead ? ' (scanned/image text, AI read)' : ''}${extracted.truncated ? ' (very long; only the first part is searchable)' : ''}`
 
     if (decision.kind === 'same-name') {
       const target = decision.existing
@@ -433,7 +449,7 @@ function Workspace() {
       <div className="ax-menu-wrap">
         <button type="button" className="ax-addsrc ax-menu-trigger" aria-haspopup="menu" aria-expanded={menu === 'add'} onClick={() => setMenu(m => m === 'add' ? null : 'add')} disabled={busy}><Plus size={16} aria-hidden="true" /> Add source</button>
         {menu === 'add' && <div className="ax-menu" role="menu">
-          <button type="button" role="menuitem" onClick={() => { setMenu(null); openUpload() }}><FilePlus2 size={15} aria-hidden="true" /> Upload file<span className="lp-mono">PDF · DOCX · PPTX · XLSX · CSV · JSON · VTT · MD · TXT</span></button>
+          <button type="button" role="menuitem" onClick={() => { setMenu(null); openUpload() }}><FilePlus2 size={15} aria-hidden="true" /> Upload file<span className="lp-mono">PDF · DOCX · PPTX · XLSX · CSV · JSON · VTT · MD · TXT · IMG</span></button>
           <button type="button" role="menuitem" onClick={() => { setMenu(null); setLinkOpen(true) }}><Link2 size={15} aria-hidden="true" /> Add link<span className="lp-mono">web page</span></button>
           <p className="ax-menu-note" role="note">{AI_NOTICE}</p>
         </div>}
@@ -575,6 +591,13 @@ function Workspace() {
 
 /** Matte prompt bar: Enter sends, Shift+Enter inserts a newline. Send turns into Stop while a request is running. */
 const AI_NOTICE = 'Text is sent to an AI provider for analysis. Do not upload export-controlled or confidential data.'
+
+async function toBase64(file: File): Promise<string> {
+  const bytes = new Uint8Array(await file.arrayBuffer())
+  let bin = ''
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000))
+  return btoa(bin)
+}
 
 function PromptBar({ prefill, onSend, onUpload, onAddLink, asking, onStop, placeholder }: { prefill: { text: string; n: number } | null; onSend: (q: string) => void; onUpload: () => void; onAddLink: () => void; asking: boolean; onStop: () => void; placeholder: string }) {
   const [value, setValue] = useState('')

@@ -1,12 +1,14 @@
 /** Browser-side text extraction for uploaded files. Output carries location markers ([Page 3], [Slide 2], [Sheet: BOM]) so citations can point somewhere. */
 
 export const MAX_TEXT_CHARS = 200_000
-export const SUPPORTED_EXTENSIONS = ['pdf', 'docx', 'pptx', 'xlsx', 'csv', 'tsv', 'json', 'vtt', 'md', 'markdown', 'txt'] as const
-export const ACCEPT_ATTR = '.pdf,.docx,.pptx,.xlsx,.csv,.tsv,.json,.vtt,.md,.markdown,.txt'
+export const SUPPORTED_EXTENSIONS = ['pdf', 'docx', 'pptx', 'xlsx', 'csv', 'tsv', 'json', 'vtt', 'md', 'markdown', 'txt', 'png', 'jpg', 'jpeg', 'webp'] as const
+export const ACCEPT_ATTR = '.pdf,.docx,.pptx,.xlsx,.csv,.tsv,.json,.vtt,.md,.markdown,.txt,.png,.jpg,.jpeg,.webp'
 
 export type ExtractResult = { text: string; truncated: boolean; originalChars?: number }
 
 export class ExtractError extends Error {}
+/** The file has no extractable text (image or scanned PDF); the caller may offer AI reading. */
+export class NeedsVisionError extends ExtractError {}
 
 export function fileExtension(name: string): string {
   return name.split('.').pop()?.toLowerCase() ?? ''
@@ -177,13 +179,14 @@ export async function extractText(file: File): Promise<ExtractResult> {
     else if (ext === 'tsv') raw = delimitedToText(await file.text(), '\t', file.name)
     else if (ext === 'vtt') raw = vttToText(await file.text())
     else if (ext === 'json') raw = jsonToText(await file.text())
+    else if (['png', 'jpg', 'jpeg', 'webp'].includes(ext)) throw new NeedsVisionError('Images need AI reading to extract text.')
     else if (['md', 'markdown', 'txt'].includes(ext)) raw = await file.text()
-    else throw new ExtractError('Unsupported file type. Use PDF, DOCX, PPTX, XLSX, CSV/TSV, JSON, VTT, Markdown, or text files.')
+    else throw new ExtractError('Unsupported file type. Use PDF, DOCX, PPTX, XLSX, CSV/TSV, JSON, VTT, images, Markdown, or text files.')
   } catch (e) {
     if (e instanceof ExtractError) throw e
     throw new ExtractError(`Could not read this ${ext.toUpperCase()} file. It may be damaged or password-protected.`)
   }
   const result = finalize(raw)
-  if (!result.text) throw new ExtractError(ext === 'pdf' ? 'No readable text found. This PDF may be scanned images; OCR is not supported yet.' : 'No readable text found in this file.')
+  if (!result.text) throw ext === 'pdf' ? new NeedsVisionError('No readable text found. This PDF may be scanned images.') : new ExtractError('No readable text found in this file.')
   return result
 }
