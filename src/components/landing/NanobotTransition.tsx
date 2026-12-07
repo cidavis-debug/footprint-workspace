@@ -18,10 +18,22 @@ const FRONT = 0.72        // share of the scroll the swarm front takes to cross 
 const LIFE = 0.2          // share of the scroll one square takes to fly in and settle
 const SETTLED = FRONT + LIFE + 0.005   // every square has landed: the text may start
 const UNSETTLED = 0.86    // scrolled back this far: hide the text again (lower than SETTLED so it does not flicker)
+const LINE_GAP = 0.7      // seconds between one line of the statement starting to appear and the next
 
 const clamp = (n: number) => Math.min(1, Math.max(0, n))
 const ease = (t: number) => 1 - Math.pow(1 - t, 3)
 const noise = (a: number, b: number, c: number) => { const n = Math.sin(a * 127.1 + b * 311.7 + c * 74.7) * 43758.5453; return n - Math.floor(n) }
+
+/** Tells each word which visual line it is on (it depends on the window width), so a line appears as one piece. */
+function numberLines(root: HTMLElement) {
+  let line = -1, top = -Infinity
+  for (const word of root.querySelectorAll<HTMLElement>('.lp-words span')) {
+    // Half-risen words can differ by a few pixels; a real new line is much further down.
+    if (word.offsetTop - top > word.offsetHeight / 2) { line++; top = word.offsetTop }
+    word.style.setProperty('--line', String(line))
+  }
+  root.style.setProperty('--lines', String(line + 1))
+}
 
 const CSS = `
 .nb { position: relative; margin-top: -68px; height: ${(1 + TRAVEL_VH) * 100}vh; }
@@ -35,7 +47,7 @@ const CSS = `
 .lp .nb-next > .lp-problem { background: transparent; }
 
 /* The text after the swarm: hidden until the squares have landed, then revealed on a clock, not by the scroll:
-   label, then the statement word by word, then the paragraph and list. Scrolling back up hides it again. */
+   label, then the statement one line at a time, then the paragraph and list. Scrolling back up hides it again. */
 .lp .nb[data-on="true"] + .nb-next .lp-eyebrow,
 .lp .nb[data-on="true"] + .nb-next .lp-words span,
 .lp .nb[data-on="true"] + .nb-next .lp-split-text > * { position: relative; opacity: 0; top: 16px; filter: blur(8px); transition: opacity .25s ease, top .25s ease, filter .25s ease; }
@@ -43,9 +55,9 @@ const CSS = `
 .lp .nb[data-on="true"] + .nb-next[data-settled="true"] .lp-words span,
 .lp .nb[data-on="true"] + .nb-next[data-settled="true"] .lp-split-text > * { opacity: 1; top: 0; filter: blur(0); transition: opacity 1.1s cubic-bezier(.33, 0, .2, 1) var(--at), top 1.1s cubic-bezier(.22, .61, .36, 1) var(--at), filter 1.1s cubic-bezier(.33, 0, .2, 1) var(--at); }
 .lp .nb-next .lp-eyebrow { --at: .25s; }
-.lp .nb-next .lp-words span { --at: calc(.7s + var(--k) * 2.4s); }
-.lp .nb-next .lp-split-text > * { --at: 3.1s; }
-.lp .nb-next .lp-split-text > * + * { --at: 3.5s; }
+.lp .nb-next .lp-words span { --at: calc(.7s + var(--line, 0) * ${LINE_GAP}s); }
+.lp .nb-next .lp-split-text > * { --at: calc(1s + var(--lines, 5) * ${LINE_GAP}s); }
+.lp .nb-next .lp-split-text > * + * { --at: calc(1.5s + var(--lines, 5) * ${LINE_GAP}s); }
 
 /* hero: the whole puzzle, standing still beside the copy */
 .lp .nb-first .lp-hero { height: 100vh; margin: 0; --text: 1; }
@@ -152,6 +164,7 @@ export function NanobotTransition({ first, next }: { first: ReactNode; next: Rea
       shown = p
       draw(p)
       const settled = p >= SETTLED || (nx.dataset['settled'] === 'true' && p > UNSETTLED)
+      if (settled && nx.dataset['settled'] !== 'true') numberLines(nx)
       nx.dataset['settled'] = String(settled)
       nx.dataset['hidden'] = String(!settled)
       el.dataset['done'] = String(p >= 0.999)
