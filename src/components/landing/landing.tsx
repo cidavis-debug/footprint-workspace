@@ -79,7 +79,7 @@ function Ingest() {
         <Reveal dir="none" className="lp-ingest-title">
           <p className="lp-mono lp-eyebrow">02 — Superfolders <span className="lp-roadmap">Roadmap</span></p>
           <h2 className="lp-h2" id="lp-ingest-h">Connect it all, <span>keep it in sync.</span></h2>
-          <p className="lp-body">Today you upload files and add links to a workspace. Live syncing with the tools below is planned, not built.</p>
+          <p className="lp-body">Today you upload files and add links to a workspace.</p>
         </Reveal>
         <Reveal dir="none" className="lp-lit lp-glass lp-spec">
           <p className="lp-mono lp-spec-title">What superfolders will connect</p>
