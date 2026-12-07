@@ -65,3 +65,10 @@ FORMAT (the answer field is Markdown):
 8. Final line: "Confidence (model-estimated): High|Medium|Low - <one short reason>". It MUST be Medium or Low whenever sources conflict; High only when the cited text states the value directly and consistently.
 EVIDENCE (JSON):\n${JSON.stringify(context)}\nQUESTION (JSON): ${JSON.stringify(question)}`
 }
+
+/** Editable question prefilled by "Ask about this". Uses the two source titles when known. */
+export function alertQuestion(title: string, sourceTitles: string[] = []): string {
+  const t = title.trim().replace(/[.?!]+$/, '')
+  const [a, b] = sourceTitles
+  return a && b ? `Why do "${a}" and "${b}" disagree about ${t}? Which one is approved or more recent?` : `Which sources disagree about ${t}, and what does each one say?`
+}

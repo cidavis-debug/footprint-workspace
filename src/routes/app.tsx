@@ -33,7 +33,7 @@ type Workspace = WorkspaceNode
 type Collection = { id: string; name: string; description: string | null }
 type Source = { id: string; title: string; source_type: string; status: string; collection_id: string | null; engineering_analysis_status: string; engineering_summary: string | null }
 
-export const Route = createFileRoute('/app')({ ssr: false, validateSearch: (s: Record<string, unknown>): { workspace?: string; sources?: boolean } => ({ ...(typeof s['workspace'] === 'string' ? { workspace: s['workspace'] } : {}), ...(s['sources'] === true ? { sources: true } : {}) }), head: () => pageHead('Workspace — Footprint AI', 'Ask cited questions across every source in your shared team workspace, from Drive and Jira to Slack and your PLM.'), component: Workspace })
+export const Route = createFileRoute('/app')({ ssr: false, validateSearch: (s: Record<string, unknown>): { workspace?: string; sources?: boolean; ask?: string } => ({ ...(typeof s['workspace'] === 'string' ? { workspace: s['workspace'] } : {}), ...(typeof s['ask'] === 'string' && s['ask'].length <= 500 ? { ask: s['ask'] } : {}), ...(s['sources'] === true ? { sources: true } : {}) }), head: () => pageHead('Workspace — Footprint AI', 'Ask cited questions across every source in your shared team workspace, from Drive and Jira to Slack and your PLM.'), component: Workspace })
 
 /** The analysis fingerprint and version must survive a file replacement so the next analysis can tell what changed. */
 function keepAnalysisMeta(metadata: unknown) {
@@ -42,7 +42,7 @@ function keepAnalysisMeta(metadata: unknown) {
 }
 
 function Workspace() {
-  const { workspace: requestedWorkspace, sources: requestedSources } = Route.useSearch()
+  const { workspace: requestedWorkspace, sources: requestedSources, ask: requestedAsk } = Route.useSearch()
   const { user, loading, signOut } = useAuth()
   const [sourcesOpen, setSourcesOpen] = useState(false)
   const [rightCollapsed, setRightCollapsed] = useState(false)
@@ -91,6 +91,8 @@ function Workspace() {
   const [analyzing, setAnalyzing] = useState<string | null>(null)
   const [queued, setQueued] = useState<string[]>([])
   const [dragging, setDragging] = useState(false)
+  const [prefill, setPrefill] = useState<{ text: string; n: number } | null>(null)
+  useEffect(() => { if (requestedAsk) setPrefill(p => ({ text: requestedAsk, n: (p?.n ?? 0) + 1 })) }, [requestedAsk])
   const [bulk, setBulk] = useState('')
   const [alertKey, setAlertKey] = useState(0)
   const fileInput = useRef<HTMLInputElement>(null)
@@ -442,7 +444,7 @@ function Workspace() {
     </div>
 
     {notice && sourcesOpen && <p role="status" className="ax-note ax-dismissible" key={noticeState.id}><span>{notice}</span><button type="button" className="ax-notice-x" aria-label="Dismiss message" onClick={() => setNotice('')}><X size={14} aria-hidden="true" /></button></p>}
-    <EngineeringAlerts workspaceId={activeWorkspace} refreshKey={alertKey} />
+    <EngineeringAlerts workspaceId={activeWorkspace} refreshKey={alertKey} onAsk={q => setPrefill(p => ({ text: q, n: (p?.n ?? 0) + 1 }))} />
     {focusSource && <p className="ax-note">Cited source: <strong>{focusSource}</strong></p>}
 
     {search.trim().length >= MIN_QUERY_CHARS && <section className="ax-hits" aria-label="Matches in document text" aria-live="polite">
@@ -552,7 +554,7 @@ function Workspace() {
         <div className="ax-column">
           {batch.length > 1 && <ul className="ax-batch" aria-label="Upload progress">{batch.map((r, i) => <li key={i} data-state={r.state}><span>{r.name}</span><em>{r.state === 'working' ? 'uploading…' : r.state === 'added' ? 'added' : r.state === 'skipped' ? 'skipped' : r.state === 'failed' ? 'failed' : 'waiting'}</em></li>)}</ul>}
           {notice && <p className="ax-notice ax-dismissible" role="status" key={noticeState.id}><span>{notice}</span><button type="button" className="ax-notice-x" aria-label="Dismiss message" onClick={() => setNotice('')}><X size={14} aria-hidden="true" /></button></p>}
-          <PromptBar onSend={q => void ask(q)} onUpload={openUpload} onAddLink={openLink} asking={asking} onStop={stop} placeholder={asking ? 'Thinking…' : 'Ask your engineering sources…'} />
+          <PromptBar prefill={prefill} onSend={q => void ask(q)} onUpload={openUpload} onAddLink={openLink} asking={asking} onStop={stop} placeholder={asking ? 'Thinking…' : 'Ask your engineering sources…'} />
           <p className="ax-hint lp-mono ax-ai-notice">{AI_NOTICE}</p>
           <p className="ax-hint lp-mono">{statusLine} <span>Shift + Enter for new line</span></p>
         </div>
@@ -568,9 +570,10 @@ function Workspace() {
 /** Matte prompt bar: Enter sends, Shift+Enter inserts a newline. Send turns into Stop while a request is running. */
 const AI_NOTICE = 'Text is sent to an AI provider for analysis. Do not upload export-controlled or confidential data.'
 
-function PromptBar({ onSend, onUpload, onAddLink, asking, onStop, placeholder }: { onSend: (q: string) => void; onUpload: () => void; onAddLink: () => void; asking: boolean; onStop: () => void; placeholder: string }) {
+function PromptBar({ prefill, onSend, onUpload, onAddLink, asking, onStop, placeholder }: { prefill: { text: string; n: number } | null; onSend: (q: string) => void; onUpload: () => void; onAddLink: () => void; asking: boolean; onStop: () => void; placeholder: string }) {
   const [value, setValue] = useState('')
   const area = useRef<HTMLTextAreaElement>(null)
+  useEffect(() => { if (prefill) { setValue(prefill.text); area.current?.focus() } }, [prefill])
   const submit = () => { const q = value.trim(); if (!q || asking) return; onSend(q); setValue('') }
   useEffect(() => { const el = area.current; if (!el) return; el.style.height = 'auto'; el.style.height = `${Math.min(el.scrollHeight, 180)}px` }, [value])
   return <form className="ax-composer" onSubmit={e => { e.preventDefault(); submit() }}>

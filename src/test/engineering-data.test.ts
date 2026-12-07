@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { bySeverity, engineeringPrompt, filterAlerts, severityRank, type EngineeringAlert, type EngineeringClaim, type EngineeringSource } from '@/lib/engineering-data'
+import { alertQuestion, bySeverity, engineeringPrompt, filterAlerts, severityRank, type EngineeringAlert, type EngineeringClaim, type EngineeringSource } from '@/lib/engineering-data'
 
 const claim = (id: string, source_id: string, type: string): EngineeringClaim => ({ id, source_id, type, subject: 'Bus', attribute: 'Voltage', value: '24', unit: 'V', affected_systems: ['Power'], status: 'proposed', evidence_excerpt: 'Bus is 24 V.', confidence: 0.8 })
 const alert = (status: string, alert_type = 'possible_conflict'): EngineeringAlert => ({ id: status, new_claim_id: 'new', related_claim_id: 'old', severity: 'high', alert_type, title: 'Possible voltage conflict', summary: '24 V versus 48 V.', affected_systems: ['Power'], status, created_at: '2026-10-12T00:00:00Z' })
@@ -57,5 +57,9 @@ describe('Engineering attention feed', () => {
     expect(prompt).toContain('High first, then Medium, then Low')
     expect(prompt.indexOf('"id":"highA"')).toBeGreaterThan(-1)
     expect(prompt.indexOf('"id":"highA"')).toBeLessThan(prompt.indexOf('"id":"lowA"'))
+  })
+  it('builds an editable question for Ask about this', () => {
+    expect(alertQuestion('Main bus voltage.', ['Requirements', 'Design review'])).toBe('Why do "Requirements" and "Design review" disagree about Main bus voltage? Which one is approved or more recent?')
+    expect(alertQuestion('CAN rate')).toBe('Which sources disagree about CAN rate, and what does each one say?')
   })
 })

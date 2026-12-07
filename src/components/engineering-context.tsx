@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 import { Badge, Button, Input } from '@/design-system/footprint-0a8b1a'
 import { supabase } from '@/integrations/supabase/client'
 import { confidenceLabel } from '@/lib/claim-confidence'
-import { bySeverity } from '@/lib/engineering-data'
+import { alertQuestion, bySeverity } from '@/lib/engineering-data'
 import { truncationNotices } from '@/lib/truncation'
 
 export type Claim = { id: string; type: string; subject: string; attribute: string; value: string; unit: string | null; evidence_excerpt: string; confidence: number }
@@ -79,7 +79,7 @@ export function SourceEngineering({ sourceId, status, summary, onReanalyze, busy
   </details>
 }
 
-export function EngineeringAlerts({ workspaceId, refreshKey }: { workspaceId: string; refreshKey: number }) {
+export function EngineeringAlerts({ workspaceId, refreshKey, onAsk }: { workspaceId: string; refreshKey: number; onAsk?: (question: string) => void }) {
   const [alerts, setAlerts] = useState<Alert[]>([])
   const [error, setError] = useState('')
   // Engineering Review stays collapsed until the user opens it, including after switching workspaces.
@@ -106,6 +106,7 @@ export function EngineeringAlerts({ workspaceId, refreshKey }: { workspaceId: st
         <p><SeverityBadge severity={a.severity} /> <strong className="text-ink">{a.title}</strong></p>
         <p>{a.summary}</p>
         <div className="flex gap-2">
+          {onAsk && <Button size="sm" variant="ghost" onClick={() => onAsk(alertQuestion(a.title))}>Ask about this</Button>}
           <Button size="sm" variant="ghost" onClick={() => void setStatus(a.id, 'reviewed')}>Mark reviewed</Button>
           <Button size="sm" variant="ghost" onClick={() => void setStatus(a.id, 'resolved')}>Resolve</Button>
           <Button size="sm" variant="ghost" onClick={() => void setStatus(a.id, 'dismissed')}>Dismiss</Button>

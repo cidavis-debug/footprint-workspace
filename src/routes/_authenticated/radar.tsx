@@ -12,7 +12,7 @@ import { SourceChangeCard } from '@/components/source-change-card'
 import { ClaimEvidence, SourceEvidenceDrawer } from '@/components/source-evidence-drawer'
 import { alertConfidence, staleHintText, staleSourceHint } from '@/lib/claim-confidence'
 import { truncationNotices } from '@/lib/truncation'
-import { filterAlerts, radarFilters, type RadarFilter } from '@/lib/engineering-data'
+import { alertQuestion, filterAlerts, radarFilters, type RadarFilter } from '@/lib/engineering-data'
 import { getRadar, reviewRadarAlert } from '@/lib/radar.functions'
 import { buildRadarReport, reportFileName, reportToHtml, reportToMarkdown } from '@/lib/radar-report'
 
@@ -87,7 +87,7 @@ function Radar() {
           {a.affected_systems.length > 0 && <p className="text-muted-foreground">Affected systems: {a.affected_systems.join(', ')}</p>}
           <details><summary className="engineering-summary">Claims & evidence</summary><div className="space-y-4 mt-4">{claims.map((c, i) => <div key={c.id}><p className="text-sm text-muted-foreground">{i === 0 ? 'New claim' : 'Related existing claim'}</p><ClaimEvidence claim={c} location={data.locations[c.id]} onSource={() => setSourceId(c.source_id)} /></div>)}{claims.length === 0 && <p className="text-muted-foreground">Supporting claims are no longer available.</p>}</div></details>
           <div className="flex flex-wrap gap-2">{sources.map(s => <CitationChip key={s.id} href="#evidence" kind={s.source_type === 'file' ? 'file' : 'link'} onClick={e => { e.preventDefault(); setSourceId(s.id) }}>{s.title}</CitationChip>)}</div>
-          <div className="flex flex-wrap gap-2"><Button size="sm" variant="quiet" disabled={busy === a.id} onClick={() => void update(a.id, 'reviewed')}><Icon name="Check" /> Review</Button><Button size="sm" variant="quiet" disabled={busy === a.id} onClick={() => void update(a.id, 'resolved')}>Resolve</Button><Button size="sm" variant="ghost" disabled={busy === a.id} onClick={() => void update(a.id, 'dismissed')}><Icon name="X" /> Dismiss</Button></div>
+          <div className="flex flex-wrap gap-2"><Link to="/app" search={{ workspace: data.workspaceId, ask: alertQuestion(a.title, sources.map(s => s.title)) }} className="site-link">Ask about this</Link><Button size="sm" variant="quiet" disabled={busy === a.id} onClick={() => void update(a.id, 'reviewed')}><Icon name="Check" /> Review</Button><Button size="sm" variant="quiet" disabled={busy === a.id} onClick={() => void update(a.id, 'resolved')}>Resolve</Button><Button size="sm" variant="ghost" disabled={busy === a.id} onClick={() => void update(a.id, 'dismissed')}><Icon name="X" /> Dismiss</Button></div>
         </article>
       })}</div>}
     </section>
