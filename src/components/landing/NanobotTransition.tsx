@@ -16,6 +16,8 @@ const SIZE = 10           // square size in px
 const TRAVEL_VH = 1.7     // scroll distance of the whole effect, in screen heights
 const FRONT = 0.72        // share of the scroll the swarm front takes to cross the screen
 const LIFE = 0.2          // share of the scroll one square takes to fly in and settle
+const SETTLED = FRONT + LIFE + 0.005   // every square has landed: the text may start
+const UNSETTLED = 0.86    // scrolled back this far: hide the text again (lower than SETTLED so it does not flicker)
 
 const clamp = (n: number) => Math.min(1, Math.max(0, n))
 const ease = (t: number) => 1 - Math.pow(1 - t, 3)
@@ -28,10 +30,22 @@ const CSS = `
 .nb[data-done="true"] .nb-canvas { -webkit-mask-image: linear-gradient(#000 80%, transparent); mask-image: linear-gradient(#000 80%, transparent); }
 .nb[data-done="true"] .nb-first { visibility: hidden; }
 .nb-next { position: relative; z-index: 6; margin-top: -100vh; }
-.nb[data-on="true"] + .nb-next { opacity: var(--nb-text, 0); }
 .nb[data-covered="true"] + .nb-next { pointer-events: auto; }
 .nb[data-on="true"] + .nb-next[data-hidden="true"] { pointer-events: none; }
 .lp .nb-next > .lp-problem { background: transparent; }
+
+/* The text after the swarm: hidden until the squares have landed, then revealed on a clock, not by the scroll:
+   label, then the statement word by word, then the paragraph and list. Scrolling back up hides it again. */
+.lp .nb[data-on="true"] + .nb-next .lp-eyebrow,
+.lp .nb[data-on="true"] + .nb-next .lp-words span,
+.lp .nb[data-on="true"] + .nb-next .lp-split-text > * { position: relative; opacity: 0; top: 16px; filter: blur(8px); transition: opacity .25s ease, top .25s ease, filter .25s ease; }
+.lp .nb[data-on="true"] + .nb-next[data-settled="true"] .lp-eyebrow,
+.lp .nb[data-on="true"] + .nb-next[data-settled="true"] .lp-words span,
+.lp .nb[data-on="true"] + .nb-next[data-settled="true"] .lp-split-text > * { opacity: 1; top: 0; filter: blur(0); transition: opacity 1.1s cubic-bezier(.33, 0, .2, 1) var(--at), top 1.1s cubic-bezier(.22, .61, .36, 1) var(--at), filter 1.1s cubic-bezier(.33, 0, .2, 1) var(--at); }
+.lp .nb-next .lp-eyebrow { --at: .25s; }
+.lp .nb-next .lp-words span { --at: calc(.7s + var(--k) * 2.4s); }
+.lp .nb-next .lp-split-text > * { --at: 3.1s; }
+.lp .nb-next .lp-split-text > * + * { --at: 3.5s; }
 
 /* hero: the whole puzzle, standing still beside the copy */
 .lp .nb-first .lp-hero { height: 100vh; margin: 0; --text: 1; }
@@ -137,9 +151,9 @@ export function NanobotTransition({ first, next }: { first: ReactNode; next: Rea
       if (p === shown) return
       shown = p
       draw(p)
-      const text = clamp((p - 0.8) / 0.18)
-      nx.style.setProperty('--nb-text', text.toFixed(3))
-      nx.dataset['hidden'] = String(text < 0.5)
+      const settled = p >= SETTLED || (nx.dataset['settled'] === 'true' && p > UNSETTLED)
+      nx.dataset['settled'] = String(settled)
+      nx.dataset['hidden'] = String(!settled)
       el.dataset['done'] = String(p >= 0.999)
       el.dataset['covered'] = String(p > 0.15)
       // no clicking hero buttons through the swarm
