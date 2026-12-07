@@ -20,3 +20,10 @@ export function toNumericMarkers(answer: string, order: number[]): string {
     return n.length <= 2 ? (/\|/.test(lead) ? lead : '') : m
   })
 }
+
+/** Answer Markdown plus a numbered Sources list whose numbers match the [n] markers. */
+export function answerToMarkdown(answer: string, citations: { title: string; location?: string | null; url?: string | null }[]): string {
+  if (!citations.length) return answer
+  const lines = citations.map((c, i) => `${i + 1}. ${c.title}${c.location ? ` (${c.location})` : ''}${c.url ? ` - ${c.url}` : ''}`)
+  return [answer.trimEnd(), '', 'Sources:', ...lines].join('\n')
+}

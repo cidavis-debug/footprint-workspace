@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { ChatMarkdown } from '@/components/chat-markdown'
-import { toNumericMarkers } from '@/lib/citation-markers'
+import { answerToMarkdown, toNumericMarkers } from '@/lib/citation-markers'
 
 describe('toNumericMarkers', () => {
   it('maps tags to citation positions', () => {
@@ -50,5 +50,14 @@ describe('ChatMarkdown', () => {
     const { container } = render(<ChatMarkdown citationCount={0} onCite={() => {}} text={'Plain answer.\n\nSecond <b>para</b>'} />)
     expect(container.querySelectorAll('p')).toHaveLength(2)
     expect(container.querySelector('b')).toBeNull()
+  })
+})
+
+describe('answerToMarkdown', () => {
+  it('appends a numbered Sources list matching the markers', () => {
+    expect(answerToMarkdown('Bus is **12 V** [1][2].', [{ title: 'Requirements', location: 'Page 2' }, { title: 'Review deck', location: null, url: 'https://x.test/d' }])).toBe(['Bus is **12 V** [1][2].', '', 'Sources:', '1. Requirements (Page 2)', '2. Review deck - https://x.test/d'].join('\n'))
+  })
+  it('returns the answer unchanged without citations', () => {
+    expect(answerToMarkdown('Nothing found.', [])).toBe('Nothing found.')
   })
 })
