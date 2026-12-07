@@ -531,6 +531,11 @@ function Workspace() {
             <p className="lp-mono ax-kicker">Ask mode</p>
             <h1>Ask what your team knows.</h1>
             <p>Ask across every source in this workspace. Answers cite what they used.</p>
+            {sources.length === 0 && activeWorkspace && <ol className="ax-onboard" aria-label="Getting started">
+              <li><b>Add sources</b><span>Upload PDFs, decks, spreadsheets, notes or exports, or add a link.</span><span className="ax-onboard-actions"><button type="button" className="ax-wide" onClick={openUpload}><FilePlus2 size={15} aria-hidden="true" /> Upload files</button><button type="button" className="ax-wide" onClick={openLink}><Link2 size={15} aria-hidden="true" /> Add a link</button></span></li>
+              <li><b>Ask</b><span>Ask a question. Answers cite the sources they used.</span></li>
+              <li><b>Check Radar</b><span>Review conflicts Footprint finds between your documents.</span></li>
+            </ol>}
           </div>}
           {thread.map((m, i) => <article key={i} className="ax-turn" ref={i === thread.length - 1 ? lastTurn : undefined} aria-label={`Question ${i + 1}`}>
             <header className="ax-q"><span className="ax-who lp-mono"><i aria-hidden="true" />You</span><h2>{m.question}</h2></header>
