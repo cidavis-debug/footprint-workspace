@@ -59,7 +59,7 @@ To reset the demo for yourself, press "Exit demo" and start again.
 
 Edit the files in `public/demo/atlas/`, update `src/lib/demo-seed.ts`, then run `npm test`. The test fails if any evidence quote is no longer in the extracted text. `.gitattributes` keeps these files byte for byte.
 
-`EXPECTED_CONFLICTS.md` is inside `public/`, so visitors can open it by URL.
+The answer key for the demo files is kept out of `public/`, at `demo-files/demo-answer-key.md`.
 
 ## Known limits
 
