@@ -29,7 +29,7 @@ When presenting, don't describe the seeded alerts as detected live.
 
 ## Clean up
 
-Anonymous users, their rows and their files are **not** removed automatically. Purge them from time to time.
+"Exit demo", or starting a new demo in the same browser, deletes that visitor's files, workspaces and chats (best effort). It does not delete the anonymous user record. Visitors who just close the tab leave everything behind, so purge from time to time.
 
 1. Note the anonymous users' workspace ids (SQL editor):
 
@@ -51,7 +51,7 @@ Edit the files in `public/demo/atlas/`, update `src/lib/demo-seed.ts`, then run 
 ## Known limits
 
 - **Cost and abuse:** with anonymous sign-ins on, anyone can create a session and use AI features (chat, uploads, analysis, page fetching, scanned-file reading). The 15-question cap is browser-side only and is not security. No server-side limit exists. Watch AI usage and consider turning the setting off outside presentation periods.
-- "Nothing you do here is saved" means the visitor cannot get back to it. The data stays in the backend until purged.
+- "Nothing you do here is saved" is only fully true after "Exit demo". A closed tab leaves data in the backend until it is purged.
 - Replacing the spec removes the seeded alerts tied to its old claims. The live analysis decides which are raised again, so the result can differ from run to run.
 - "Recent source changes" needs the `source_changes` migration to be applied.
 - If the live analysis fails, the walkthrough says so. Retry with "Reanalyze" in the spec's menu.

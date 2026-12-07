@@ -31,11 +31,33 @@ export async function fetchDemoFile(url: string): Promise<File> {
 
 const textHash = async (text: string) => sha256Hex(new Blob([text]))
 
+/**
+ * Deletes what the current demo visitor created: stored files, then workspaces (rows cascade, chats included).
+ * Does nothing unless the session is anonymous. Best effort: it never blocks leaving or restarting the demo, and
+ * visitors who just close the tab are not covered.
+ */
+export async function discardDemoData(): Promise<void> {
+  try {
+    const { data } = await supabase.auth.getSession()
+    const user = data.session?.user
+    if (user?.is_anonymous !== true) return
+    const { data: workspaces } = await supabase.from('workspaces').select('id').eq('owner_id', user.id)
+    for (const { id } of workspaces ?? []) {
+      const { data: sources } = await supabase.from('sources').select('file_path').eq('workspace_id', id)
+      const paths = (sources ?? []).flatMap(s => s.file_path ? [s.file_path] : [])
+      // Files first: storage access depends on the workspace still existing.
+      if (paths.length) await supabase.storage.from('sources').remove(paths)
+      await supabase.from('workspaces').delete().eq('id', id).eq('owner_id', user.id)
+    }
+  } catch { /* leftovers are covered by the periodic purge in DEMO_MODE.md */ }
+}
+
 /** Replaces any session in this browser with a new anonymous one. The caller must confirm first for real accounts. */
 export async function startDemo(onProgress: (p: DemoProgress) => void): Promise<{ workspaceId: string }> {
   const total = DEMO_SOURCES.length
   onProgress({ done: 0, total, label: 'Opening a throwaway session…' })
   const { data: current } = await supabase.auth.getSession()
+  await discardDemoData()
   if (current.session) await supabase.auth.signOut({ scope: 'local' })
   clearDemo()
 

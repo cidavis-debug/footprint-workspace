@@ -1,4 +1,4 @@
-import { createFileRoute, useNavigate } from '@tanstack/react-router'
+import { createFileRoute, Link, useNavigate } from '@tanstack/react-router'
 import { useEffect, useState, type FormEvent } from 'react'
 import { Button, Icon, Input } from '@/design-system/footprint-0a8b1a'
 import { SiteLayout } from '@/components/site-layout'
@@ -59,5 +59,6 @@ function Login() {
         {mode === 'signin' ? 'New here? Create an account' : 'Already have an account? Log in'}
       </Button>
     </form>
+    <p className="mt-6">Just looking? <Link to="/demo" className="site-link">Try a demo</Link>, no account needed.</p>
   </section></main></SiteLayout>
 }

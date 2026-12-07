@@ -7,6 +7,7 @@ import { WorkspacePicker, type WorkspaceNode } from '@/components/workspace-pick
 import { WorkspaceTree } from '@/components/workspace-tree'
 import { DemoOverlay } from '@/components/demo-tour'
 import { useAuth } from '@/hooks/use-auth'
+import { discardDemoData } from '@/lib/demo-start'
 import { clearDemo } from '@/lib/demo-state'
 import './app/app.css'
 import './materials.css'
@@ -55,7 +56,7 @@ export function AppShell({ workspaces, value, onChange, onCreate, busy, mode, em
   const { user, signOut } = useAuth()
   const demoUser = user?.is_anonymous ? user.id : null
   // A full page load drops every piece of demo state, including cached queries.
-  const exitDemo = async () => { await signOut(); clearDemo(); window.location.assign('/') }
+  const exitDemo = async () => { await discardDemoData(); await signOut(); clearDemo(); window.location.assign('/') }
   // Wide screens collapse the Sources panel in place; narrower ones slide it over the page.
   const sourcesExpanded = wide ? !rightCollapsed : !!rightOpen
   const toggleSources = () => (wide && onToggleRight ? onToggleRight() : onSources?.())

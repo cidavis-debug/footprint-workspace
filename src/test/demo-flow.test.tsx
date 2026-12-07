@@ -8,11 +8,14 @@ const h = vi.hoisted(() => {
   const inserted: Record<string, any[]> = {}
   const auth = { getSession: vi.fn(), signOut: vi.fn(), signInAnonymously: vi.fn() }
   const upload = vi.fn()
+  const remove = vi.fn()
+  const deleted: string[] = []
   const from = (table: string) => {
     let rows: any[] = []
     const q: any = {
       insert: (value: any) => { rows = ([] as any[]).concat(value).map((r, i) => ({ id: `${table}-${(inserted[table]?.length ?? 0) + i}`, ...r })); (inserted[table] ??= []).push(...rows); return q },
-      select: () => q,
+      select: () => { if (!rows.length) rows = inserted[table] ?? []; return q },
+      delete: () => { deleted.push(table); rows = []; return q },
       eq: () => q,
       order: () => Promise.resolve({ data: [{ id: 'collection-1' }], error: null }),
       single: () => Promise.resolve({ data: rows[0], error: null }),
@@ -20,10 +23,10 @@ const h = vi.hoisted(() => {
     }
     return q
   }
-  return { inserted, auth, upload, from, navigate: vi.fn(), user: { current: null as any } }
+  return { inserted, deleted, remove, auth, upload, from, navigate: vi.fn(), user: { current: null as any } }
 })
 
-vi.mock('@/integrations/supabase/client', () => ({ supabase: { auth: h.auth, from: h.from, storage: { from: () => ({ upload: h.upload }) } } }))
+vi.mock('@/integrations/supabase/client', () => ({ supabase: { auth: h.auth, from: h.from, storage: { from: () => ({ upload: h.upload, remove: h.remove }) } } }))
 vi.mock('@/lib/extract-text', () => ({ extractText: async (f: File) => ({ text: `text of ${f.name}`, truncated: false }) }))
 vi.mock('@tanstack/react-router', () => ({
   createFileRoute: () => (options: unknown) => ({ options }),
@@ -42,7 +45,7 @@ import { AppShell } from '@/components/app-shell'
 import { DemoOverlay, DEMO_STEPS } from '@/components/demo-tour'
 import { reportDemoAnalysis, useDemoUpload } from '@/lib/demo-app'
 import { DEMO_ALERTS, DEMO_SOURCES, DEMO_SPEC_FILE } from '@/lib/demo-seed'
-import { DemoSignInError, startDemo } from '@/lib/demo-start'
+import { DemoSignInError, discardDemoData, startDemo } from '@/lib/demo-start'
 import { DEMO_QUESTION_LIMIT, beginDemo, clearDemo, readDemo, takeDemoQuestion, updateDemo } from '@/lib/demo-state'
 
 const Demo = (Route as unknown as { options: { component: () => ReactNode } }).options.component
@@ -58,6 +61,8 @@ beforeEach(() => {
   h.auth.signInAnonymously.mockReset().mockResolvedValue({ data: { user: anonymous }, error: null })
   h.upload.mockReset().mockResolvedValue({ error: null })
   h.navigate.mockReset()
+  h.remove.mockReset().mockResolvedValue({ error: null })
+  h.deleted.length = 0
   h.user.current = null
   localStorage.clear()
   clearDemo()
@@ -103,6 +108,27 @@ describe('seeding', () => {
     h.auth.signInAnonymously.mockResolvedValue({ data: { user: null }, error: { message: 'Anonymous sign-ins are disabled' } })
     await expect(startDemo(() => {})).rejects.toBeInstanceOf(DemoSignInError)
     expect(h.inserted).toEqual({})
+  })
+})
+
+describe('discarding demo data', () => {
+  it('removes the visitor’s files and workspaces', async () => {
+    h.inserted['workspaces'] = [{ id: 'ws-1' }]
+    h.inserted['sources'] = [{ file_path: 'ws-1/a.pdf' }, { file_path: null }]
+    h.auth.getSession.mockResolvedValue({ data: { session: { user: anonymous } } })
+    await discardDemoData()
+    expect(h.remove).toHaveBeenCalledWith(['ws-1/a.pdf'])
+    expect(h.deleted).toEqual(['workspaces'])
+  })
+
+  it('never touches a real account or a signed-out visitor', async () => {
+    h.inserted['workspaces'] = [{ id: 'ws-1' }]
+    for (const session of [null, { user: { id: 'u', is_anonymous: false } }, { user: { id: 'u' } }]) {
+      h.auth.getSession.mockResolvedValue({ data: { session } })
+      await discardDemoData()
+    }
+    expect(h.deleted).toEqual([])
+    expect(h.remove).not.toHaveBeenCalled()
   })
 })
 
