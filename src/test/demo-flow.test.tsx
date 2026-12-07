@@ -1,0 +1,199 @@
+/** Demo route, seeding, walkthrough and header chrome. Supabase is a fake in memory; nothing leaves the test. */
+import { Blob as NodeBlob, File as NodeFile } from 'node:buffer'
+import { act, cleanup, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react'
+import type { ReactNode } from 'react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+const h = vi.hoisted(() => {
+  const inserted: Record<string, any[]> = {}
+  const auth = { getSession: vi.fn(), signOut: vi.fn(), signInAnonymously: vi.fn() }
+  const upload = vi.fn()
+  const from = (table: string) => {
+    let rows: any[] = []
+    const q: any = {
+      insert: (value: any) => { rows = ([] as any[]).concat(value).map((r, i) => ({ id: `${table}-${(inserted[table]?.length ?? 0) + i}`, ...r })); (inserted[table] ??= []).push(...rows); return q },
+      select: () => q,
+      eq: () => q,
+      order: () => Promise.resolve({ data: [{ id: 'collection-1' }], error: null }),
+      single: () => Promise.resolve({ data: rows[0], error: null }),
+      then: (ok: any) => ok({ data: rows, error: null }),
+    }
+    return q
+  }
+  return { inserted, auth, upload, from, navigate: vi.fn(), user: { current: null as any } }
+})
+
+vi.mock('@/integrations/supabase/client', () => ({ supabase: { auth: h.auth, from: h.from, storage: { from: () => ({ upload: h.upload }) } } }))
+vi.mock('@/lib/extract-text', () => ({ extractText: async (f: File) => ({ text: `text of ${f.name}`, truncated: false }) }))
+vi.mock('@tanstack/react-router', () => ({
+  createFileRoute: () => (options: unknown) => ({ options }),
+  useNavigate: () => h.navigate,
+  Link: ({ children, to }: { children: ReactNode; to: string }) => <a href={to}>{children}</a>,
+}))
+vi.mock('@/components/site-layout', () => ({ SiteLayout: ({ children }: { children: ReactNode }) => <>{children}</> }))
+vi.mock('@/hooks/use-auth', () => ({ useAuth: () => ({ user: h.user.current, loading: false, signOut: h.auth.signOut }) }))
+vi.mock('@/components/workspace-picker', () => ({ WorkspacePicker: () => null }))
+vi.mock('@/components/workspace-tree', () => ({ WorkspaceTree: () => null }))
+vi.mock('@/components/landing/shared', () => ({ Mark: () => null }))
+vi.mock('@/components/app/entry', () => ({ entryReady: () => {} }))
+
+import { Route } from '@/routes/demo'
+import { AppShell } from '@/components/app-shell'
+import { DemoOverlay, DEMO_STEPS } from '@/components/demo-tour'
+import { reportDemoAnalysis, useDemoUpload } from '@/lib/demo-app'
+import { DEMO_ALERTS, DEMO_SOURCES, DEMO_SPEC_FILE } from '@/lib/demo-seed'
+import { DemoSignInError, startDemo } from '@/lib/demo-start'
+import { DEMO_QUESTION_LIMIT, beginDemo, clearDemo, readDemo, takeDemoQuestion, updateDemo } from '@/lib/demo-state'
+
+const Demo = (Route as unknown as { options: { component: () => ReactNode } }).options.component
+const anonymous = { id: 'anon-1', is_anonymous: true }
+
+beforeEach(() => {
+  vi.stubGlobal('File', NodeFile)
+  vi.stubGlobal('Blob', NodeBlob)
+  vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, headers: new Headers({ 'content-type': 'application/pdf' }), blob: async () => new NodeBlob(['bytes']) })))
+  for (const k of Object.keys(h.inserted)) delete h.inserted[k]
+  h.auth.getSession.mockReset().mockResolvedValue({ data: { session: null } })
+  h.auth.signOut.mockReset().mockResolvedValue({ error: null })
+  h.auth.signInAnonymously.mockReset().mockResolvedValue({ data: { user: anonymous }, error: null })
+  h.upload.mockReset().mockResolvedValue({ error: null })
+  h.navigate.mockReset()
+  h.user.current = null
+  localStorage.clear()
+  clearDemo()
+})
+afterEach(() => { cleanup(); vi.unstubAllGlobals() })
+
+describe('seeding', () => {
+  it('creates one workspace, ten ready sources, linked claims and six alerts', async () => {
+    const progress = vi.fn()
+    const { workspaceId } = await startDemo(progress)
+    expect(h.inserted['workspaces']).toEqual([expect.objectContaining({ owner_id: 'anon-1', name: 'Atlas Rover (demo)', parent_id: null })])
+    const sources = h.inserted['sources']!
+    expect(sources).toHaveLength(10)
+    for (const s of sources) {
+      expect(s).toMatchObject({ workspace_id: workspaceId, collection_id: 'collection-1', source_type: 'file', status: 'ready', engineering_analysis_status: 'complete' })
+      expect(s.file_path.startsWith(`${workspaceId}/`)).toBe(true)
+      expect(s.content_text).toBe(`text of ${s.title}`)
+      expect(s.metadata.analyzed_hash).toMatch(/^[0-9a-f]{64}$/)
+      expect(s.metadata.analysis_version).toBe(1)
+    }
+    const claims = h.inserted['engineering_claims']!
+    expect(claims).toHaveLength(DEMO_SOURCES.reduce((n, s) => n + s.claims.length, 0))
+    expect(claims.every(c => !('key' in c))).toBe(true)
+    const alerts = h.inserted['engineering_alerts']!
+    expect(alerts).toHaveLength(DEMO_ALERTS.length)
+    const ids = new Set(claims.map(c => c.id))
+    for (const a of alerts) {
+      expect(ids.has(a.new_claim_id)).toBe(true)
+      expect(a.related_claim_id === null || ids.has(a.related_claim_id)).toBe(true)
+    }
+    expect(h.upload).toHaveBeenCalledTimes(10)
+    expect(readDemo()).toMatchObject({ userId: 'anon-1', workspaceId, step: 0, tourOpen: true, questions: 0 })
+  })
+
+  it('signs a leftover session out before starting fresh', async () => {
+    h.auth.getSession.mockResolvedValue({ data: { session: { user: anonymous } } })
+    await startDemo(() => {})
+    expect(h.auth.signOut).toHaveBeenCalledWith({ scope: 'local' })
+    expect(h.auth.signOut.mock.invocationCallOrder[0]!).toBeLessThan(h.auth.signInAnonymously.mock.invocationCallOrder[0]!)
+  })
+
+  it('reports a disabled anonymous sign-in without writing anything', async () => {
+    h.auth.signInAnonymously.mockResolvedValue({ data: { user: null }, error: { message: 'Anonymous sign-ins are disabled' } })
+    await expect(startDemo(() => {})).rejects.toBeInstanceOf(DemoSignInError)
+    expect(h.inserted).toEqual({})
+  })
+})
+
+describe('/demo route', () => {
+  it('does not touch a real account until the visitor confirms', async () => {
+    h.auth.getSession.mockResolvedValue({ data: { session: { user: { id: 'u', email: 'person@example.test', is_anonymous: false } } } })
+    render(<Demo />)
+    expect(await screen.findByText(/signed in as person@example.test/)).toBeInTheDocument()
+    expect(h.auth.signOut).not.toHaveBeenCalled()
+    expect(h.auth.signInAnonymously).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Sign out and start demo' }))
+    await waitFor(() => expect(h.navigate).toHaveBeenCalledWith(expect.objectContaining({ to: '/app' })))
+    expect(h.auth.signInAnonymously).toHaveBeenCalledTimes(1)
+  })
+
+  it('starts straight away for a visitor and shows a friendly fallback when guest access is off', async () => {
+    h.auth.signInAnonymously.mockResolvedValue({ data: { user: null }, error: { message: 'Anonymous sign-ins are disabled' } })
+    render(<Demo />)
+    expect(await screen.findByRole('alert')).toHaveTextContent('Guest access is not available')
+    expect(screen.getByRole('link', { name: 'Log in or sign up' })).toHaveAttribute('href', '/login')
+    expect(h.navigate).not.toHaveBeenCalled()
+  })
+})
+
+describe('walkthrough', () => {
+  it('moves through six steps, navigating where needed, and can be skipped and reopened', () => {
+    beginDemo('anon-1', 'ws-1')
+    render(<DemoOverlay userId="anon-1" />)
+    expect(DEMO_STEPS).toHaveLength(6)
+    expect(screen.getByText('Step 1 of 6')).toBeInTheDocument()
+    expect(screen.getByRole('note')).toHaveTextContent('Demo mode: nothing you do here is saved.')
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Open Radar' }))
+    expect(h.navigate).toHaveBeenLastCalledWith({ to: '/radar', search: { workspace: 'ws-1' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }))
+    expect(h.navigate).toHaveBeenLastCalledWith({ to: '/app', search: { workspace: 'ws-1', ask: 'What is the main bus voltage?' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Upload the revised spec' }))
+    expect(readDemo()?.upload).toBe('requested')
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }))
+    expect(screen.getByText('Step 4 of 6')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Skip' }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Show walkthrough' }))
+    expect(screen.getByText('Step 1 of 6')).toBeInTheDocument()
+  })
+
+  it('stays hidden for a different anonymous user', () => {
+    beginDemo('someone-else', 'ws-1')
+    render(<DemoOverlay userId="anon-1" />)
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('feeds the revised spec to the page upload exactly once, then records the analysis result', async () => {
+    beginDemo('anon-1', 'ws-1')
+    updateDemo({ upload: 'requested' })
+    const upload = { current: vi.fn(async (_f: File) => 'added' as const) }
+    const hook = renderHook((ready: boolean) => useDemoUpload({ enabled: true, workspaceId: 'ws-1', ready, upload }), { initialProps: false })
+    expect(upload.current).not.toHaveBeenCalled()
+    await act(async () => { hook.rerender(true) })
+    await waitFor(() => expect(readDemo()?.upload).toBe('analyzing'))
+    expect(upload.current).toHaveBeenCalledTimes(1)
+    expect(upload.current.mock.calls[0]![0].name).toBe(DEMO_SPEC_FILE)
+    expect(fetch).toHaveBeenCalledWith(`/demo/atlas/v2/${DEMO_SPEC_FILE}`)
+    act(() => reportDemoAnalysis('Other.pdf', 'complete'))
+    expect(readDemo()?.upload).toBe('analyzing')
+    act(() => reportDemoAnalysis(DEMO_SPEC_FILE, 'failed'))
+    expect(readDemo()?.upload).toBe('failed')
+  })
+
+  it(`caps chat at ${DEMO_QUESTION_LIMIT} questions`, () => {
+    beginDemo('anon-1', 'ws-1')
+    for (let i = 0; i < DEMO_QUESTION_LIMIT; i++) expect(takeDemoQuestion('anon-1')).toBe(true)
+    expect(takeDemoQuestion('anon-1')).toBe(false)
+  })
+})
+
+describe('app header', () => {
+  const shell = () => <AppShell workspaces={[]} value="" onChange={() => {}} mode="ask" email={null} onSignOut={() => {}}>content</AppShell>
+
+  it('shows the demo badge and Exit demo only to anonymous users', () => {
+    h.user.current = anonymous
+    render(shell())
+    expect(screen.getByText('Demo')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Exit demo' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Log out' })).not.toBeInTheDocument()
+    cleanup()
+    h.user.current = { id: 'u', is_anonymous: false }
+    render(shell())
+    expect(screen.queryByText('Demo')).not.toBeInTheDocument()
+    expect(screen.queryByRole('note')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Log out' })).toBeInTheDocument()
+  })
+})

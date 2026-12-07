@@ -30,6 +30,8 @@ import { getRadar } from '@/lib/radar.functions'
 import type { Passage } from '@/lib/quote-locate'
 import { type EngineeringClaim, type EngineeringSource } from '@/lib/engineering-data'
 import { canNest, MAX_WORKSPACE_DEPTH } from '@/lib/workspace-tree'
+import { reportDemoAnalysis, useDemoUpload, type DemoUploadFn } from '@/lib/demo-app'
+import { DEMO_LIMIT_MESSAGE, takeDemoQuestion } from '@/lib/demo-state'
 
 type BatchState = 'waiting' | 'working' | 'added' | 'skipped' | 'failed'
 type Workspace = WorkspaceNode
@@ -193,6 +195,9 @@ function Workspace() {
     return () => { cancelled = true; clearInterval(timer) }
   }, [activeWorkspace, polling])
 
+  const demoUploadRef = useRef<DemoUploadFn | null>(null)
+  useDemoUpload({ enabled: !!user?.is_anonymous, workspaceId: activeWorkspace, ready: sources.length > 0 && collections.length > 0 && !busy, upload: demoUploadRef })
+
   const visibleSources = useMemo(() => {
     const query = search.trim().toLowerCase()
     return query ? sources.filter(s => s.title.toLowerCase().includes(query)) : sources
@@ -203,6 +208,8 @@ function Workspace() {
 
   const ask = async (question: string) => {
     if (!question.trim() || !activeWorkspace || asking) return
+    // A courtesy cap for the demo, not a security control.
+    if (user.is_anonymous && !takeDemoQuestion(user.id)) { setNotice(DEMO_LIMIT_MESSAGE); return }
     setAsking(true); setNotice('')
     const askedWorkspace = activeWorkspace
     const run = ++requestId.current
@@ -281,6 +288,7 @@ function Workspace() {
       else if (r.status === 'complete') { const title = sources.find(x => x.id === id)?.title ?? 'source'; setNotice(r.claims === 0 ? `Analyzed “${title}”: no engineering claims found.` : `Analyzed “${title}”: ${r.claims} claims, ${r.alerts} alert${r.alerts === 1 ? '' : 's'}${r.compared ? ` (compared with ${r.compared} claims from other sources)` : ''}.`) } } catch { setNotice('Analysis failed. The source is still available.') }
     const { data } = await supabase.from('sources').select('engineering_analysis_status, engineering_summary').eq('id', id).maybeSingle()
     setSources(s => s.map(x => x.id === id ? { ...x, engineering_analysis_status: data?.engineering_analysis_status ?? status, engineering_summary: data?.engineering_summary ?? x.engineering_summary } : x))
+    if (user.is_anonymous) reportDemoAnalysis(sources.find(x => x.id === id)?.title, data?.engineering_analysis_status === 'complete' && status === 'complete' ? 'complete' : 'failed')
     setAnalyzing(null); setAlertKey(k => k + 1)
   }
   const analyzeExisting = async (all = false) => {
@@ -290,7 +298,7 @@ function Workspace() {
     setBulk(''); setNotice(`${all ? 'Re-checked' : 'Analyzed'} ${todo.length} source${todo.length === 1 ? '' : 's'}. Open Radar to review any conflicts.`)
   }
 
-  const uploadFile = async (file: File, batch = false): Promise<'added' | 'skipped' | 'failed'> => {
+  const uploadFile = async (file: File, batch = false, replaceConfirmed = false): Promise<'added' | 'skipped' | 'failed'> => {
     if (!isSupported(file.name)) { setNotice('Supported files: PDF, Word (.docx), PowerPoint (.pptx), Excel (.xlsx), CSV/TSV, JSON (Slack export), VTT transcript, Markdown, and text.'); return 'failed' }
     if (file.size > 20 * 1024 * 1024) { setNotice('Files must be 20 MB or smaller.'); return 'failed' }
     const workspaceId = activeWorkspace
@@ -301,7 +309,7 @@ function Workspace() {
     const decision = classifyUpload(existingRows ?? [], file.name, hash)
     if (decision.kind === 'duplicate') { setBusy(false); setNotice(`“${file.name}” is already in this workspace (as “${decision.existing.title}”). Nothing was added.`); return 'skipped' }
     if (decision.kind === 'same-name' && batch) { setBusy(false); setNotice(`Skipped “${file.name}”: a different file with this name is already in the workspace. Upload it on its own to replace it.`); return 'skipped' }
-    if (decision.kind === 'same-name' && !window.confirm(`“${decision.existing.title}” is already in this workspace, and this file is different.\n\nOK: replace it with this new version (its analysis will be re-run).\nCancel: don’t upload.`)) { setBusy(false); setNotice('Upload cancelled.'); return 'skipped' }
+    if (decision.kind === 'same-name' && !replaceConfirmed && !window.confirm(`“${decision.existing.title}” is already in this workspace, and this file is different.\n\nOK: replace it with this new version (its analysis will be re-run).\nCancel: don’t upload.`)) { setBusy(false); setNotice('Upload cancelled.'); return 'skipped' }
     setNotice(`Reading “${file.name}”…`)
     let extracted: { text: string; truncated: boolean; originalChars?: number; aiRead?: boolean }
     try { extracted = await extractText(file) } catch (e) {
@@ -346,6 +354,9 @@ ${r.text}`), aiRead: true }
     void analyze(data.id)
     return 'added'
   }
+
+  // The walkthrough's button is the confirmation to replace the sample spec.
+  demoUploadRef.current = file => uploadFile(file, false, true)
 
   const uploadFiles = async (files: File[]) => {
     if (files.length === 1) { await uploadFile(files[0]); return }

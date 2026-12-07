@@ -1,0 +1,2 @@
+# Demo documents must reach the browser byte for byte.
+public/demo/** -text

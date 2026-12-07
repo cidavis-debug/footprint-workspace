@@ -5,6 +5,9 @@ import { Mark } from '@/components/landing/shared'
 import { entryReady } from '@/components/app/entry'
 import { WorkspacePicker, type WorkspaceNode } from '@/components/workspace-picker'
 import { WorkspaceTree } from '@/components/workspace-tree'
+import { DemoOverlay } from '@/components/demo-tour'
+import { useAuth } from '@/hooks/use-auth'
+import { clearDemo } from '@/lib/demo-state'
 import './app/app.css'
 import './materials.css'
 
@@ -48,6 +51,11 @@ export function AppShell({ workspaces, value, onChange, onCreate, busy, mode, em
   const railRef = useRef<HTMLElement>(null)
   const wide = useMediaQuery('(min-width: 1181px)')
   const search = value ? { workspace: value } : {}
+  // Anonymous sessions only come from /demo.
+  const { user, signOut } = useAuth()
+  const demoUser = user?.is_anonymous ? user.id : null
+  // A full page load drops every piece of demo state, including cached queries.
+  const exitDemo = async () => { await signOut(); clearDemo(); window.location.assign('/') }
   // Wide screens collapse the Sources panel in place; narrower ones slide it over the page.
   const sourcesExpanded = wide ? !rightCollapsed : !!rightOpen
   const toggleSources = () => (wide && onToggleRight ? onToggleRight() : onSources?.())
@@ -68,7 +76,7 @@ export function AppShell({ workspaces, value, onChange, onCreate, busy, mode, em
   }
   const initials = (email ?? '?').slice(0, 2).toUpperCase()
 
-  return <div className={`ax ${right ? '' : 'ax-no-right'}`} data-mode={mode} data-lc={leftCollapsed} data-rc={!!rightCollapsed}>
+  return <div className={`ax ${right ? '' : 'ax-no-right'}`} data-mode={mode} data-lc={leftCollapsed} data-rc={!!rightCollapsed} data-demo={!!demoUser}>
     <div className="ax-glow" aria-hidden="true" />
     <header className="ax-top">
       <div className="ax-brandrow"><Link to="/" className="ax-brand" aria-label="Footprint AI home"><Mark size={18} /><span>Footprint AI</span></Link></div>
@@ -81,7 +89,9 @@ export function AppShell({ workspaces, value, onChange, onCreate, busy, mode, em
         <div className="ax-mobile-ws"><WorkspacePicker workspaces={workspaces} value={value} onChange={onChange} {...(onCreate ? { onCreate } : {})} {...(busy !== undefined ? { busy } : {})} /></div>
         {email && <span className="ax-avatar" title={email} aria-hidden="true">{initials}</span>}
         {email && <span className="ax-email">{email}</span>}
-        {onSignOut && <button type="button" className="ax-signout" onClick={onSignOut}>Log out</button>}
+        {demoUser
+          ? <><span className="demo-badge">Demo</span><button type="button" className="ax-signout" onClick={() => void exitDemo()}>Exit demo</button></>
+          : onSignOut && <button type="button" className="ax-signout" onClick={onSignOut}>Log out</button>}
       </div>
     </header>
 
@@ -104,5 +114,6 @@ export function AppShell({ workspaces, value, onChange, onCreate, busy, mode, em
 
     <button type="button" className="ax-edge-tab" data-side="left" data-open={!leftCollapsed} aria-controls="ax-left" aria-expanded={!leftCollapsed} aria-label={leftCollapsed ? 'Show workspaces' : 'Hide workspaces'} title={leftCollapsed ? 'Show workspaces' : 'Hide workspaces'} onClick={toggleLeft}><ChevronLeft size={15} aria-hidden="true" /></button>
     {right && onSources && <button type="button" className="ax-edge-tab" data-side="right" data-open={sourcesExpanded} aria-expanded={sourcesExpanded} aria-label={sourcesExpanded ? 'Hide sources' : 'Show sources'} title={sourcesExpanded ? 'Hide sources' : 'Show sources'} onClick={toggleSources}><ChevronRight size={15} aria-hidden="true" /></button>}
+    {demoUser && <DemoOverlay userId={demoUser} />}
   </div>
 }

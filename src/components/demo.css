@@ -1,0 +1,26 @@
+/* Demo-only chrome (anonymous visitors). Uses the app shell's colour variables. */
+.ax[data-demo="true"] { padding-bottom: 34px; }
+.demo-badge { padding: 3px 10px; border-radius: 999px; background: var(--orange, #ff5e00); color: #fff; font-size: 12px; font-weight: 600; }
+.demo-banner { position: fixed; z-index: 54; left: 0; right: 0; bottom: 0; display: flex; justify-content: center; align-items: center; gap: 12px; padding: 7px 12px; background: #12151b; color: #f4f6f8; font-size: 12px; text-align: center; }
+.demo-banner .demo-link { color: #ffb184; }
+
+.demo-spot { position: fixed; z-index: 80; pointer-events: none; border-radius: 16px; box-shadow: 0 0 0 3px #ff5e00, 0 0 0 9999px rgba(18, 21, 27, .38); transition: top .2s, left .2s, width .2s, height .2s; }
+.demo-card { position: fixed; z-index: 90; width: min(340px, calc(100vw - 24px)); max-height: calc(100vh - 96px); overflow: auto; padding: 18px; border-radius: 18px; background: #f7f8fa; color: #12151b; box-shadow: 0 30px 70px -20px rgba(0, 0, 0, .55), inset 0 0 0 1px rgba(18, 21, 27, .08); font-size: 14px; line-height: 1.5; }
+.demo-card[data-side="right"] { right: 16px; }
+.demo-card[data-side="left"] { left: 16px; }
+.demo-card[data-edge="bottom"] { bottom: 44px; }
+.demo-card[data-edge="top"] { top: 88px; }
+.demo-card h2 { margin: 2px 0 6px; font-size: 18px; }
+.demo-card p { margin: 0 0 10px; }
+.demo-kicker { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: #5b6472; }
+.demo-status { color: #5b6472; font-size: 13px; }
+.demo-dots { display: flex; gap: 6px; margin: 10px 0; }
+.demo-dots i { width: 7px; height: 7px; border-radius: 50%; background: #c6cbd3; }
+.demo-dots i[data-on="true"] { background: #ff5e00; }
+.demo-actions { display: grid; grid-template-columns: auto 1fr auto auto; align-items: center; gap: 8px; }
+.demo-primary, .demo-secondary, .demo-link { font-family: inherit; font-size: 13px; cursor: pointer; border: 0; border-radius: 999px; }
+.demo-primary { padding: 8px 16px; background: #ff5e00; color: #fff; font-weight: 600; }
+.demo-primary:disabled { opacity: .5; cursor: default; }
+.demo-secondary { padding: 8px 14px; background: rgba(18, 21, 27, .08); color: #12151b; }
+.demo-link { padding: 4px 6px; background: transparent; color: #5b6472; text-decoration: underline; }
+@media (max-width: 760px) { .ax[data-demo="true"] { padding-bottom: 48px; } .demo-card { left: 12px; right: 12px; width: auto; max-height: 45vh; } .demo-card[data-edge="bottom"] { bottom: 56px; } }

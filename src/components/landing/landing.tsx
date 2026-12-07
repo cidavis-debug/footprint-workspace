@@ -27,6 +27,7 @@ function Hero({ onOpen }: { onOpen: OpenHandler }) {
           <p className="lp-lead">Put your requirements, design reviews, BOMs and notes in one workspace. Ask questions with cited sources, and Footprint flags where your files disagree, before it turns into a redesign.</p>
           <div className="lp-actions">
             <Link to="/app" className="lp-btn lp-btn-primary lp-btn-lg" onClick={onOpen}>Open Footprint AI <ArrowRight size={18} aria-hidden="true" /></Link>
+            <Link to="/demo" className="lp-btn lp-btn-ghost lp-btn-lg">Try a demo</Link>
             <Link to="/how-it-works" className="lp-btn lp-btn-ghost lp-btn-lg">See how it works</Link>
           </div>
           <ul className="lp-trio">
@@ -208,6 +209,7 @@ function Security({ onOpen }: { onOpen: OpenHandler }) {
         <h2 className="lp-h2">Unlock your engineers’ <span>full output.</span></h2>
         <div className="lp-actions">
           <Link to="/app" className="lp-btn lp-btn-primary lp-btn-lg" onClick={onOpen}>Open Footprint AI <ArrowRight size={18} aria-hidden="true" /></Link>
+          <Link to="/demo" className="lp-btn lp-btn-dark lp-btn-lg">Try a demo</Link>
           <Link to="/how-it-works" className="lp-btn lp-btn-dark lp-btn-lg">See how it works</Link>
         </div>
       </Reveal>
