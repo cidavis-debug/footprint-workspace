@@ -16,48 +16,44 @@ const SIZE = 10           // square size in px
 const TRAVEL_VH = 1.7     // scroll distance of the whole effect, in screen heights
 const FRONT = 0.72        // share of the scroll the swarm front takes to cross the screen
 const LIFE = 0.2          // share of the scroll one square takes to fly in and settle
-const SETTLED = FRONT + LIFE + 0.005   // every square has landed: the text may start
-const UNSETTLED = 0.86    // scrolled back this far: hide the text again (lower than SETTLED so it does not flicker)
-const LINE_GAP = 0.7      // seconds between one line of the statement starting to appear and the next
+const HOLD_VH = 0.6       // extra scroll, in screen heights, with the text held still while it finishes appearing
+const TEXT_FROM = 1.38    // scroll (screen heights) at which the first piece of text starts to appear
+const TEXT_TO = TRAVEL_VH + 0.4   // scroll at which all of it is in
 
 const clamp = (n: number) => Math.min(1, Math.max(0, n))
 const ease = (t: number) => 1 - Math.pow(1 - t, 3)
 const noise = (a: number, b: number, c: number) => { const n = Math.sin(a * 127.1 + b * 311.7 + c * 74.7) * 43758.5453; return n - Math.floor(n) }
 
-/** Tells each word which visual line it is on (it depends on the window width), so a line appears as one piece. */
-function numberLines(root: HTMLElement) {
-  let line = -1, top = -Infinity
+/** Gives every piece of the text its turn. Which words share a line depends on the window width. */
+function numberTurns(root: HTMLElement) {
+  let turn = 0, top = -Infinity
   for (const word of root.querySelectorAll<HTMLElement>('.lp-words span')) {
     // Half-risen words can differ by a few pixels; a real new line is much further down.
-    if (word.offsetTop - top > word.offsetHeight / 2) { line++; top = word.offsetTop }
-    word.style.setProperty('--line', String(line))
+    if (word.offsetTop - top > word.offsetHeight / 2) { turn++; top = word.offsetTop }
+    word.style.setProperty('--i', String(turn))
   }
-  root.style.setProperty('--lines', String(line + 1))
+  for (const part of root.querySelectorAll<HTMLElement>('.lp-split-text > *')) part.style.setProperty('--i', String(++turn))
+  root.style.setProperty('--turns', String(turn + 1))
 }
 
 const CSS = `
-.nb { position: relative; margin-top: -68px; height: ${(1 + TRAVEL_VH) * 100}vh; }
+.nb { position: relative; margin-top: -68px; height: ${(1 + TRAVEL_VH + HOLD_VH) * 100}vh; }
 .nb-pin { position: sticky; top: 0; height: 100vh; overflow: hidden; }
 .nb-canvas { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 5; pointer-events: none; }
 .nb[data-done="true"] .nb-canvas { -webkit-mask-image: linear-gradient(#000 80%, transparent); mask-image: linear-gradient(#000 80%, transparent); }
 .nb[data-done="true"] .nb-first { visibility: hidden; }
-.nb-next { position: relative; z-index: 6; margin-top: -100vh; }
+.nb-next { position: relative; z-index: 6; margin-top: -${(1 + HOLD_VH) * 100}vh; }
+.nb-hold { position: sticky; top: 0; }
+.nb-room { height: ${HOLD_VH * 100}vh; }
 .nb[data-covered="true"] + .nb-next { pointer-events: auto; }
 .nb[data-on="true"] + .nb-next[data-hidden="true"] { pointer-events: none; }
-.lp .nb-next > .lp-problem { background: transparent; }
+.lp .nb-next .lp-problem { background: transparent; }
 
-/* The text after the swarm: hidden until the squares have landed, then revealed on a clock, not by the scroll:
-   label, then the statement one line at a time, then the paragraph and list. Scrolling back up hides it again. */
+/* The text after the swarm appears with the scroll position, never on a timer: label, the statement line by line,
+   then the paragraph and list. --r (0 to 1) is how far the scroll is through that stretch; --i is each piece's turn. */
 .lp .nb[data-on="true"] + .nb-next .lp-eyebrow,
 .lp .nb[data-on="true"] + .nb-next .lp-words span,
-.lp .nb[data-on="true"] + .nb-next .lp-split-text > * { position: relative; opacity: 0; top: 16px; filter: blur(8px); transition: opacity .25s ease, top .25s ease, filter .25s ease; }
-.lp .nb[data-on="true"] + .nb-next[data-settled="true"] .lp-eyebrow,
-.lp .nb[data-on="true"] + .nb-next[data-settled="true"] .lp-words span,
-.lp .nb[data-on="true"] + .nb-next[data-settled="true"] .lp-split-text > * { opacity: 1; top: 0; filter: blur(0); transition: opacity 1.1s cubic-bezier(.33, 0, .2, 1) var(--at), top 1.1s cubic-bezier(.22, .61, .36, 1) var(--at), filter 1.1s cubic-bezier(.33, 0, .2, 1) var(--at); }
-.lp .nb-next .lp-eyebrow { --at: .25s; }
-.lp .nb-next .lp-words span { --at: calc(.7s + var(--line, 0) * ${LINE_GAP}s); }
-.lp .nb-next .lp-split-text > * { --at: calc(1s + var(--lines, 5) * ${LINE_GAP}s); }
-.lp .nb-next .lp-split-text > * + * { --at: calc(1.5s + var(--lines, 5) * ${LINE_GAP}s); }
+.lp .nb[data-on="true"] + .nb-next .lp-split-text > * { --a: clamp(0, calc((var(--r, 0) * (var(--turns, 8) + 1) - var(--i, 0)) / 1.5), 1); position: relative; opacity: var(--a); top: calc((1 - var(--a)) * 16px); filter: blur(calc((1 - var(--a)) * 7px)); transition: opacity .18s linear, top .18s linear, filter .18s linear; }
 
 /* hero: the whole puzzle, standing still beside the copy */
 .lp .nb-first .lp-hero { height: 100vh; margin: 0; --text: 1; }
@@ -72,6 +68,8 @@ const CSS = `
   .nb-pin { position: relative; height: auto; }
   .nb-canvas { display: none; }
   .nb-next { margin-top: 0; }
+  .nb-hold { position: static; }
+  .nb-room { display: none; }
   .lp .nb-first .lp-hero { height: auto; min-height: 100vh; }
 }
 @media (max-width: 899px) {
@@ -99,7 +97,7 @@ export function NanobotTransition({ first, next }: { first: ReactNode; next: Rea
     const image = new Image()
     const surface = document.createElement('canvas') // the finished background, drawn once per size
     let tiles: { x: number; y: number; at: number; dx: number; dy: number }[] = []
-    let w = 0, h = 0, dpr = 1, raf = 0, shown = -1, last = performance.now()
+    let w = 0, h = 0, dpr = 1, raf = 0, shown = -1, revealed = -1, last = performance.now()
 
     const build = () => {
       w = cv.clientWidth; h = cv.clientHeight; dpr = Math.min(window.devicePixelRatio || 1, 2)
@@ -126,6 +124,7 @@ export function NanobotTransition({ first, next }: { first: ReactNode; next: Rea
         tiles.push({ x: c * SIZE, y: r * SIZE, at: at * FRONT, dx: (noise(c, r, 2) - 0.5) * 70, dy: 40 + noise(c, r, 3) * 90 })
       }
       shown = -1
+      revealed = -1 // line breaks may have moved
     }
 
     const piece = (x: number, y: number, dx: number, dy: number, size: number) =>
@@ -157,16 +156,21 @@ export function NanobotTransition({ first, next }: { first: ReactNode; next: Rea
       const on = query.matches
       el.dataset['on'] = String(on)
       if (!on || !tiles.length) return
-      const target = clamp(-el.getBoundingClientRect().top / (window.innerHeight * TRAVEL_VH))
+      const scrolled = -el.getBoundingClientRect().top / window.innerHeight
+      // Read straight from the scroll position, so it is right after jumps, fast flicks and mid-page loads.
+      const r = clamp((scrolled - TEXT_FROM) / (TEXT_TO - TEXT_FROM))
+      if (r !== revealed) {
+        revealed = r
+        numberTurns(nx)
+        nx.style.setProperty('--r', r.toFixed(3))
+        nx.dataset['hidden'] = String(r === 0)
+      }
+      const target = clamp(scrolled / TRAVEL_VH)
       let p = shown < 0 ? target : shown + (target - shown) * (1 - Math.exp(-dt / 90))
       if (Math.abs(target - p) < 0.0005) p = target
       if (p === shown) return
       shown = p
       draw(p)
-      const settled = p >= SETTLED || (nx.dataset['settled'] === 'true' && p > UNSETTLED)
-      if (settled && nx.dataset['settled'] !== 'true') numberLines(nx)
-      nx.dataset['settled'] = String(settled)
-      nx.dataset['hidden'] = String(!settled)
       el.dataset['done'] = String(p >= 0.999)
       el.dataset['covered'] = String(p > 0.15)
       // no clicking hero buttons through the swarm
@@ -197,6 +201,6 @@ export function NanobotTransition({ first, next }: { first: ReactNode; next: Rea
         <canvas className="nb-canvas" ref={canvas} aria-hidden="true" />
       </div>
     </div>
-    <div className="nb-next" ref={after}>{next}</div>
+    <div className="nb-next" ref={after}><div className="nb-hold">{next}</div><div className="nb-room" aria-hidden="true" /></div>
   </>
 }
