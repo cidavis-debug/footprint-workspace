@@ -262,3 +262,21 @@
 /* horizon: light environments dip into slate with an orange rim light; slate releases back into light */
 .lp-dark::before { content: ""; position: absolute; left: -10%; right: -10%; top: -120px; height: 130px; z-index: 0; background: #0b0d11; border-radius: 50% 50% 0 0 / 100% 100% 0 0; box-shadow: 0 -18px 60px -14px rgba(255, 94, 0, .5); }
 .lp-ingest::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 150px; z-index: 1; background: linear-gradient(to bottom, transparent, var(--cloud)); pointer-events: none; }
+
+/* landing page only: words start readable, citations light up, one pulse on the mismatch, orange hovers */
+.lp .lp-problem .lp-words span { opacity: clamp(0.4, calc(0.4 + (var(--e) * 1.25 - var(--k)) * 5), 1); }
+.lp-intel .lp-cited li { animation: lp-cite .9s ease both; animation-delay: .25s; }
+.lp-intel .lp-cited li + li { animation-delay: .6s; }
+@keyframes lp-cite { 0% { background-color: rgba(255, 94, 0, 0); } 40% { background-color: rgba(255, 94, 0, .16); } 100% { background-color: rgba(255, 94, 0, 0); } }
+.lp-radar .lp-measure[data-shown="true"] .lp-mzone span { display: inline-block; animation: lp-flag .7s ease-in-out 1.5s 1 both; }
+@keyframes lp-flag { 50% { transform: scale(1.22); } }
+.lp-problem .lp-rules li { transition: border-color .2s; }
+.lp-problem .lp-rules li:hover { border-top-color: var(--orange); }
+.lp-columns b { transition: color .2s; }
+.lp-columns > div:hover b, .lp-claims li:hover b { color: var(--orange); }
+.lp-roadmap { display: inline-block; margin-left: 8px; padding: 2px 8px; border: 1px solid var(--orange); border-radius: 999px; font: 400 10px var(--f-mono); letter-spacing: .14em; text-transform: uppercase; color: var(--orange); vertical-align: middle; }
+.lp-ingest-title .lp-body { margin-top: 20px; }
+@media (prefers-reduced-motion: reduce) {
+  .lp .lp-problem .lp-words span { opacity: 1; }
+  .lp-intel .lp-cited li, .lp-radar .lp-mzone span { animation: none; }
+}
