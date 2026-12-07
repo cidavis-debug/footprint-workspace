@@ -1,3 +1,4 @@
+import { AppSkeleton, Lines, Rows } from '@/components/app/loader'
 import { createFileRoute, Navigate } from '@tanstack/react-router'
 import { useServerFn } from '@tanstack/react-start'
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -205,7 +206,7 @@ function Workspace() {
     return query ? sources.filter(s => s.title.toLowerCase().includes(query)) : sources
   }, [sources, search])
 
-  if (loading) return <main className="site-width"><p className="workspace-status" role="status">Opening your workspace…</p></main>
+  if (loading) return <AppSkeleton label="Opening your workspace…" />
   if (!user) return <Navigate to="/login" search={{ redirect: '/app' }} replace />
 
   const ask = async (question: string) => {
@@ -492,7 +493,7 @@ ${r.text}`), aiRead: true }
       {visibleSources.length > 0
         ? visibleSources.map(src => {
             const open = expanded === src.id, ind = sourceIndicator(src, queued.includes(src.id))
-            return <li key={src.id} className="ax-src" data-open={open}>
+            return <li key={src.id} className="ax-src" data-open={open} data-state={ind.state}>
               <div className="ax-src-row">
                 <button type="button" className="ax-src-main-btn" aria-expanded={open} onClick={() => setExpanded(e => e === src.id ? null : src.id)}>
                   <ChevronRight size={14} className="ax-chev" aria-hidden="true" />
@@ -545,7 +546,7 @@ ${r.text}`), aiRead: true }
           <div className="ax-menu-wrap">
             <button type="button" className="ax-chat-tool ax-menu-trigger" aria-haspopup="menu" aria-expanded={menu === 'history'} disabled={!activeWorkspace} onClick={() => { const opening = menu !== 'history'; setMenu(opening ? 'history' : null); if (opening) void loadConversations() }}><History size={15} aria-hidden="true" /> History</button>
             {menu === 'history' && <div className="ax-menu ax-history" role="menu" aria-label="Conversation history">
-              {historyLoading && conversations.length === 0 && <p className="ax-history-empty">Loading…</p>}
+              {historyLoading && conversations.length === 0 && <Rows count={3} icon={false} label="Loading conversations…" />}
               {!historyLoading && conversations.length === 0 && <p className="ax-history-empty">No saved conversations in this workspace yet.</p>}
               {conversations.map(c => <div key={c.id} className="ax-history-row" data-active={c.id === conversationId}>
                 <button type="button" role="menuitem" className="ax-history-open" onClick={() => void openConversation(c.id)}><b title={c.title}>{c.title}</b><span>{historyDate(c.updated_at)}</span></button>
@@ -572,7 +573,7 @@ ${r.text}`), aiRead: true }
             <div className="ax-a">
               <span className="ax-who lp-mono ax-who-ai">Footprint AI</span>
               {m.pending
-                ? <p role="status" className="ax-pending">Reading your sources…</p>
+                ? <div role="status" className="ax-reading"><p>Reading your sources…</p><Lines /></div>
                 : <>
                     <div className="ax-prose"><ChatMarkdown text={m.answer} citationCount={m.citations.length} onCite={n => { const c = m.citations[n - 1]; if (c) void openEvidence(c) }} /></div>
                     {m.citations.length > 0 && <details className="ax-cite-details"><summary>Sources ({m.citations.length})</summary><div className="ax-cites" aria-label="Sources cited">

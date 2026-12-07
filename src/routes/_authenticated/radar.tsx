@@ -6,6 +6,7 @@ import { Badge, Button, CitationChip, Icon } from '@/design-system/footprint-0a8
 import { Illustration } from '@/components/illustration'
 import { pageHead } from '@/components/page-head'
 import { AppShell } from '@/components/app-shell'
+import { AppSkeleton } from '@/components/app/loader'
 import { useAuth } from '@/hooks/use-auth'
 import { SeverityBadge } from '@/components/engineering-context'
 import { SourceChangeCard } from '@/components/source-change-card'
@@ -22,7 +23,7 @@ export const Route = createFileRoute('/_authenticated/radar')({
   loaderDeps: ({ search }) => ({ workspace: search.workspace }),
   loader: ({ context, deps }) => context.queryClient.ensureQueryData(radarQuery(context.radarUserId, deps.workspace)),
   head: () => pageHead('Radar — Footprint AI', 'Review conflicts across every connected source, with evidence, severity, confidence and a likely out-of-date source hint.'),
-  pendingComponent: () => <main className="site-width"><p className="workspace-status" role="status">Opening Radar…</p></main>,
+  pendingComponent: () => <AppSkeleton view="radar" label="Opening Radar…" />,
   errorComponent: ({ error, reset }) => <main className="site-width"><h1 className="font-heading text-h1">Radar unavailable</h1><p role="alert">{error instanceof Error ? error.message : 'Could not load Radar.'}</p><Button variant="quiet" onClick={reset}>Try again</Button><Link to="/app" className="site-link">Return to chat</Link></main>,
   component: Radar,
 })

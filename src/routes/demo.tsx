@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Button } from '@/design-system/footprint-0a8b1a'
 import { SiteLayout } from '@/components/site-layout'
 import { pageHead } from '@/components/page-head'
+import { LoaderCard, LoaderScreen, SteelBar } from '@/components/app/loader'
 import { supabase } from '@/integrations/supabase/client'
 import { DemoSignInError, startDemo, type DemoProgress } from '@/lib/demo-start'
 
@@ -46,9 +47,17 @@ function Demo() {
     }).catch(() => setView({ kind: 'error', signIn: true, message: 'Could not check your session.' }))
   }, [run])
 
+  if (view.kind === 'checking' || view.kind === 'seeding') return <LoaderScreen>
+    {view.kind === 'checking' && <div role="status"><LoaderCard kicker="Demo" title="Preparing the demo…"><SteelBar /></LoaderCard></div>}
+    {view.kind === 'seeding' && <LoaderCard kicker="Demo" title="Setting up the sample project">
+      <p className="fl-detail">Adding a fictional rover team’s files and workspaces.</p>
+      <SteelBar value={view.progress.done} max={view.progress.total} label="Demo setup progress" />
+      <p role="status" className="fl-detail">{view.progress.label}</p>
+    </LoaderCard>}
+  </LoaderScreen>
+
   return <SiteLayout><main className="site-width"><section className="simple-page">
     <p className="section-kicker">Demo</p>
-    {view.kind === 'checking' && <p role="status">Preparing the demo…</p>}
     {view.kind === 'confirm' && <>
       <h1>Start the demo?</h1>
       <p>You are signed in as {view.email}. The demo runs as a guest, so starting it signs you out on this browser. Your workspaces are not changed.</p>
@@ -56,12 +65,6 @@ function Demo() {
         <Button variant="primary" onClick={() => { setView({ kind: 'checking' }); void run() }}>Sign out and start demo</Button>
         <Link to="/app" className="site-link">Back to my workspace</Link>
       </div>
-    </>}
-    {view.kind === 'seeding' && <>
-      <h1>Setting up the sample project.</h1>
-      <p>Adding a fictional rover team’s files and workspaces. This takes a few moments.</p>
-      <progress className="w-full mt-6" value={view.progress.done} max={view.progress.total} aria-label="Demo setup progress" />
-      <p role="status" className="text-muted-foreground">{view.progress.label}</p>
     </>}
     {view.kind === 'error' && <>
       <h1>The demo could not start.</h1>
