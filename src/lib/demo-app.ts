@@ -17,8 +17,9 @@ export function useDemoUpload({ enabled, workspaceId, ready, upload }: { enabled
       try {
         const file = await fetchDemoFile(DEMO_REVISED_SPEC_URL)
         const outcome = await upload.current?.(file)
-        // 'skipped' means this exact revision is already there; 'added' means its analysis is now running.
-        updateDemo({ upload: outcome === 'added' ? 'analyzing' : outcome === 'skipped' ? 'done' : 'failed' })
+        // 'added' means the live analysis is now running. 'skipped' means the file is already there from an earlier
+        // attempt whose result we cannot vouch for (the button is disabled after a success), so don't claim success.
+        updateDemo({ upload: outcome === 'added' ? 'analyzing' : 'failed' })
       } catch { updateDemo({ upload: 'failed' }) }
     })()
   }, [wanted, upload])

@@ -173,6 +173,14 @@ describe('walkthrough', () => {
     expect(readDemo()?.upload).toBe('failed')
   })
 
+  it('does not claim success when the revision is skipped as already present', async () => {
+    beginDemo('anon-1', 'ws-1')
+    updateDemo({ upload: 'requested' })
+    const upload = { current: vi.fn(async (_f: File) => 'skipped' as const) }
+    renderHook(() => useDemoUpload({ enabled: true, workspaceId: 'ws-1', ready: true, upload }))
+    await waitFor(() => expect(readDemo()?.upload).toBe('failed'))
+  })
+
   it(`caps chat at ${DEMO_QUESTION_LIMIT} questions`, () => {
     beginDemo('anon-1', 'ws-1')
     for (let i = 0; i < DEMO_QUESTION_LIMIT; i++) expect(takeDemoQuestion('anon-1')).toBe(true)

@@ -29,7 +29,7 @@ function Demo() {
     running.current = true
     try {
       const { workspaceId } = await startDemo(progress => setView({ kind: 'seeding', progress }))
-      await navigate({ to: '/app', search: { workspace: workspaceId }, replace: true })
+      await navigate({ to: '/app', search: { workspace: workspaceId, sources: true }, replace: true })
     } catch (e) {
       setView({ kind: 'error', signIn: e instanceof DemoSignInError, message: e instanceof Error ? e.message : 'Something went wrong.' })
     } finally { running.current = false }

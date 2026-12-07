@@ -1,0 +1,59 @@
+# Demo mode ("Try a demo")
+
+## How it works
+
+1. "Try a demo" on the landing page opens `/demo`.
+2. A visitor gets a new Supabase **anonymous** user. A signed-in real account is asked to confirm first, because the demo signs it out on that browser.
+3. The browser creates the workspace "Atlas Rover (demo)", reads the 10 files in `public/demo/atlas/` with the app's own extractor, uploads them to the `sources` bucket and inserts sources, claims and alerts.
+4. It opens `/app` with a 6-step walkthrough, a "Demo" badge, "Exit demo" and a banner.
+
+Each start is a fresh user and a fresh workspace. The new account also gets the usual empty "Personal" workspace.
+
+## Required setting
+
+**Allow anonymous sign-ins** must be on in the backend's authentication settings (Supabase: Authentication > Sign In / Providers). If the project is managed through Lovable Cloud, look for the same setting there. While it is off, `/demo` shows a "Guest access is not available" message with a login link.
+
+Do not turn on CAPTCHA for sign-ins without changing the code: `/demo` does not send a CAPTCHA token, so the demo would stop working.
+
+## Pre-computed vs live
+
+| Part | Source |
+|---|---|
+| File text extraction and upload | Live, in the browser |
+| Claims, summaries and the 6 alerts | **Pre-computed by hand** in `src/lib/demo-seed.ts` (no AI call) |
+| Chat answers | Live AI |
+| "Upload the revised spec" | Live: the normal replace path and live analysis |
+| Radar review actions, claim edits | Live |
+
+When presenting, don't describe the seeded alerts as detected live.
+
+## Clean up
+
+Anonymous users, their rows and their files are **not** removed automatically. Purge them from time to time.
+
+1. Note the anonymous users' workspace ids (SQL editor):
+
+   ```sql
+   select w.id from public.workspaces w join auth.users u on u.id = w.owner_id where u.is_anonymous;
+   ```
+
+2. In Storage > `sources`, delete the folders with those ids. Deleting users does not delete stored files.
+3. In Authentication > Users, filter anonymous users and delete them (their database rows cascade).
+
+To reset the demo for yourself, press "Exit demo" and start again.
+
+## Updating the demo documents
+
+Edit the files in `public/demo/atlas/`, update `src/lib/demo-seed.ts`, then run `npm test`. The test fails if any evidence quote is no longer in the extracted text. `.gitattributes` keeps these files byte for byte.
+
+`EXPECTED_CONFLICTS.md` is inside `public/`, so visitors can open it by URL.
+
+## Known limits
+
+- **Cost and abuse:** with anonymous sign-ins on, anyone can create a session and use AI features (chat, uploads, analysis, page fetching, scanned-file reading). The 15-question cap is browser-side only and is not security. No server-side limit exists. Watch AI usage and consider turning the setting off outside presentation periods.
+- "Nothing you do here is saved" means the visitor cannot get back to it. The data stays in the backend until purged.
+- Replacing the spec removes the seeded alerts tied to its old claims. The live analysis decides which are raised again, so the result can differ from run to run.
+- "Recent source changes" needs the `source_changes` migration to be applied.
+- If the live analysis fails, the walkthrough says so. Retry with "Reanalyze" in the spec's menu.
+- An anonymous visitor who goes to `/login` is sent to `/app`; use "Exit demo" first.
+- The walkthrough's progress is stored in the browser (`localStorage`, key `fp-demo`).

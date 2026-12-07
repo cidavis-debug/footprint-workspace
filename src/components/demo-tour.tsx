@@ -10,7 +10,7 @@ type Step = { title: string; body: string; target?: string; next?: string }
 export const DEMO_STEPS: Step[] = [
   { title: 'The sources', body: 'These are the 10 documents a real hardware team keeps. Footprint reads every one.', target: '.ax-sources' },
   { title: 'Radar', body: 'Footprint found 6 places where they disagree. (This sample was analyzed ahead of time.)', target: '.ax-modes a[href^="/radar"]', next: 'Open Radar' },
-  { title: 'The evidence', body: 'Both quotes, side by side. The spec says 24 V; the design review says 12 V. The file chips below open each document.', target: `article[aria-label="${DEMO_VOLTAGE_ALERT_TITLE}"]` },
+  { title: 'The evidence', body: 'Both quotes, one above the other. The spec says 24 V; the design review says 12 V. The file chips below open each document.', target: `article[aria-label="${DEMO_VOLTAGE_ALERT_TITLE}"]` },
   { title: 'Ask', body: 'The question is filled in. Press send: the answer is generated live and cites the files it used. Click a citation to check it.', target: '.ax-composer' },
   { title: 'Change detection', body: 'A revised spec arrives with the same file name. Upload it and Footprint re-analyzes it live, then lists what changed on Radar.' },
   { title: 'Explore', body: 'You’re free to explore. Nothing here is saved.', next: 'Finish' },
@@ -22,7 +22,7 @@ const UPLOAD_TEXT: Record<DemoUpload, string> = {
   uploading: 'Uploading the revised spec…',
   analyzing: 'Analyzing live. This can take a minute.',
   done: 'Done. Open Radar and look for “Recent source changes”.',
-  failed: 'The live upload or analysis did not finish. The rest of the demo still works; you can skip ahead.',
+  failed: 'The live upload or analysis did not finish. If the spec was replaced, you can retry with Reanalyze in its menu under Sources. The rest of the demo still works.',
 }
 
 /** Tracks the target's position (it may appear later, scroll, or resize) and prepares it once it shows up. */
