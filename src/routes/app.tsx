@@ -416,6 +416,7 @@ function Workspace() {
         {menu === 'add' && <div className="ax-menu" role="menu">
           <button type="button" role="menuitem" onClick={() => { setMenu(null); openUpload() }}><FilePlus2 size={15} aria-hidden="true" /> Upload file<span className="lp-mono">PDF · DOCX · PPTX · XLSX · CSV · JSON · VTT · MD · TXT</span></button>
           <button type="button" role="menuitem" onClick={() => { setMenu(null); setLinkOpen(true) }}><Link2 size={15} aria-hidden="true" /> Add link<span className="lp-mono">web page</span></button>
+          <p className="ax-menu-note" role="note">{AI_NOTICE}</p>
         </div>}
       </div>
       {linkOpen && <form className="ax-inline" onSubmit={e => { e.preventDefault(); void addLink() }}>
@@ -535,6 +536,7 @@ function Workspace() {
           {batch.length > 1 && <ul className="ax-batch" aria-label="Upload progress">{batch.map((r, i) => <li key={i} data-state={r.state}><span>{r.name}</span><em>{r.state === 'working' ? 'uploading…' : r.state === 'added' ? 'added' : r.state === 'skipped' ? 'skipped' : r.state === 'failed' ? 'failed' : 'waiting'}</em></li>)}</ul>}
           {notice && <p className="ax-notice ax-dismissible" role="status" key={noticeState.id}><span>{notice}</span><button type="button" className="ax-notice-x" aria-label="Dismiss message" onClick={() => setNotice('')}><X size={14} aria-hidden="true" /></button></p>}
           <PromptBar onSend={q => void ask(q)} onUpload={openUpload} onAddLink={openLink} asking={asking} onStop={stop} placeholder={asking ? 'Thinking…' : 'Ask your engineering sources…'} />
+          <p className="ax-hint lp-mono ax-ai-notice">{AI_NOTICE}</p>
           <p className="ax-hint lp-mono">{statusLine} <span>Shift + Enter for new line</span></p>
         </div>
       </div>
@@ -547,6 +549,8 @@ function Workspace() {
 
 
 /** Matte prompt bar: Enter sends, Shift+Enter inserts a newline. Send turns into Stop while a request is running. */
+const AI_NOTICE = 'Text is sent to an AI provider for analysis. Do not upload export-controlled or confidential data.'
+
 function PromptBar({ onSend, onUpload, onAddLink, asking, onStop, placeholder }: { onSend: (q: string) => void; onUpload: () => void; onAddLink: () => void; asking: boolean; onStop: () => void; placeholder: string }) {
   const [value, setValue] = useState('')
   const area = useRef<HTMLTextAreaElement>(null)
