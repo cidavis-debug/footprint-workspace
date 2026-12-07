@@ -28,7 +28,6 @@ function Hero({ onOpen }: { onOpen: OpenHandler }) {
           <div className="lp-actions">
             <Link to="/app" className="lp-btn lp-btn-primary lp-btn-lg" onClick={onOpen}>Open Footprint AI <ArrowRight size={18} aria-hidden="true" /></Link>
             <Link to="/demo" className="lp-btn lp-btn-ghost lp-btn-lg">Try a demo</Link>
-            <Link to="/how-it-works" className="lp-btn lp-btn-ghost lp-btn-lg">See how it works</Link>
           </div>
           <ul className="lp-trio">
             <li><FolderOpen size={18} aria-hidden="true" /> Upload your files</li>
@@ -210,7 +209,6 @@ function Security({ onOpen }: { onOpen: OpenHandler }) {
         <div className="lp-actions">
           <Link to="/app" className="lp-btn lp-btn-primary lp-btn-lg" onClick={onOpen}>Open Footprint AI <ArrowRight size={18} aria-hidden="true" /></Link>
           <Link to="/demo" className="lp-btn lp-btn-dark lp-btn-lg">Try a demo</Link>
-          <Link to="/how-it-works" className="lp-btn lp-btn-dark lp-btn-lg">See how it works</Link>
         </div>
       </Reveal>
       <footer className="lp-footer">
