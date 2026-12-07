@@ -1,8 +1,19 @@
-/** The two small hooks /app uses for the demo's "Upload the revised spec" step. */
+/** The small hooks /app uses so the walkthrough can switch workspace and upload the revised spec. */
 import { useEffect, type RefObject } from 'react'
 import { DEMO_REVISED_SPEC_URL, DEMO_SPEC_FILE } from '@/lib/demo-seed'
 import { fetchDemoFile } from '@/lib/demo-start'
 import { readDemo, updateDemo, useDemoState } from '@/lib/demo-state'
+
+/** Switches /app to the workspace the walkthrough asked for. The URL alone is not enough: picking a workspace in the tree leaves it unchanged. */
+export function useDemoWorkspace({ enabled, ids, go }: { enabled: boolean; ids: string[]; go: (id: string) => void }) {
+  const demo = useDemoState()
+  const target = enabled && demo?.goto && ids.includes(demo.goto) ? demo.goto : null
+  useEffect(() => {
+    if (!target) return
+    updateDemo({ goto: undefined })
+    go(target)
+  }, [target]) // eslint-disable-line react-hooks/exhaustive-deps
+}
 
 export type DemoUploadFn = (file: File) => Promise<'added' | 'skipped' | 'failed'>
 

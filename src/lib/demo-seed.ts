@@ -38,6 +38,17 @@ export const DEMO_REVISED_SPEC_URL = `${DEMO_BASE_URL}v2/${DEMO_SPEC_FILE}`
 export const DEMO_QUESTION = 'What is the main bus voltage?'
 export const DEMO_VOLTAGE_ALERT_TITLE = 'Main power bus: 12 V in design review vs 24 V required'
 
+/**
+ * The sample hierarchy. The main workspace keeps all ten files (questions and Radar only look inside one workspace,
+ * so moving files down would break the six alerts). Sub-workspaces hold copies of the files that part of the team needs.
+ */
+export type DemoBranch = { name: string; files: string[]; children?: DemoBranch[] }
+export const DEMO_BRANCHES: DemoBranch[] = [
+  { name: 'Power & Drive', files: ['Atlas-BOM-v0.4.xlsx', 'Halden-MD-300-Datasheet-Excerpt.pdf'], children: [{ name: 'Battery', files: ['Atlas-Battery-Test-Plan.docx'] }] },
+  { name: 'Controls & Comms', files: ['Atlas-Interface-Control-Document.pdf', 'Atlas-Integration-Test-Procedure.docx'] },
+  { name: 'Thermal & Mechanical', files: ['Atlas-Thermal-Analysis-Memo.docx', 'Atlas-Email-Thread-Mass-and-Enclosure.pdf'] },
+]
+
 const c = (key: string, type: DemoClaimType, subject: string, attribute: string, value: string, unit: string | null, status: DemoClaimStatus, affected_systems: string[], evidence_excerpt: string, confidence = 0.9): DemoClaim =>
   ({ key, type, subject, attribute, value, unit, status, affected_systems, evidence_excerpt, confidence })
 

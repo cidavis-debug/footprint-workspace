@@ -51,22 +51,22 @@ function Demo() {
     {view.kind === 'checking' && <p role="status">Preparing the demo…</p>}
     {view.kind === 'confirm' && <>
       <h1>Start the demo?</h1>
-      <p>You are signed in as {view.email}. The demo uses a separate throwaway session, so starting it signs you out on this browser. Your workspaces are not changed.</p>
+      <p>You are signed in as {view.email}. The demo runs as a guest, so starting it signs you out on this browser. Your workspaces are not changed.</p>
       <div className="flex flex-wrap gap-3 mt-6">
         <Button variant="primary" onClick={() => { setView({ kind: 'checking' }); void run() }}>Sign out and start demo</Button>
         <Link to="/app" className="site-link">Back to my workspace</Link>
       </div>
     </>}
     {view.kind === 'seeding' && <>
-      <h1>Setting up the Atlas Rover project.</h1>
-      <p>Adding {view.progress.total} files from a fictional robotics team. Reading, then loading their analysis.</p>
+      <h1>Setting up the sample project.</h1>
+      <p>Adding a fictional rover team’s files and workspaces. This takes a few moments.</p>
       <progress className="w-full mt-6" value={view.progress.done} max={view.progress.total} aria-label="Demo setup progress" />
       <p role="status" className="text-muted-foreground">{view.progress.label}</p>
     </>}
     {view.kind === 'error' && <>
       <h1>The demo could not start.</h1>
-      <p role="alert">{view.signIn ? 'Guest access is not available right now. You can still create a free account and add your own files.' : 'Something went wrong while loading the sample project. Please try again.'}</p>
-      <p className="text-muted-foreground">Details: {view.message}</p>
+      <p role="alert">{view.signIn ? 'Guest access is not available right now. Try again, or log in and add your own files.' : 'The sample project did not finish loading. Try again, or log in and add your own files.'}</p>
+      <details className="text-muted-foreground"><summary>Technical details</summary><p>{view.message}</p></details>
       <div className="flex flex-wrap gap-3 mt-6">
         <Button variant="primary" onClick={() => { setView({ kind: 'checking' }); void run() }}>Try again</Button>
         <Link to="/login" className="site-link">Log in or sign up</Link>

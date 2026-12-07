@@ -30,7 +30,7 @@ import { getRadar } from '@/lib/radar.functions'
 import type { Passage } from '@/lib/quote-locate'
 import { type EngineeringClaim, type EngineeringSource } from '@/lib/engineering-data'
 import { canNest, MAX_WORKSPACE_DEPTH } from '@/lib/workspace-tree'
-import { reportDemoAnalysis, useDemoUpload, type DemoUploadFn } from '@/lib/demo-app'
+import { reportDemoAnalysis, useDemoUpload, type DemoUploadFn, useDemoWorkspace } from '@/lib/demo-app'
 import { DEMO_LIMIT_MESSAGE, takeDemoQuestion } from '@/lib/demo-state'
 
 type BatchState = 'waiting' | 'working' | 'added' | 'skipped' | 'failed'
@@ -195,6 +195,8 @@ function Workspace() {
     return () => { cancelled = true; clearInterval(timer) }
   }, [activeWorkspace, polling])
 
+  // Also closes the slide-over Sources panel on narrow screens so it does not cover what the walkthrough points at next.
+  useDemoWorkspace({ enabled: !!user?.is_anonymous && !dataLoading, ids: workspaces.map(w => w.id), go: id => { setActiveWorkspace(id); setSourcesOpen(false) } })
   const demoUploadRef = useRef<DemoUploadFn | null>(null)
   useDemoUpload({ enabled: !!user?.is_anonymous, workspaceId: activeWorkspace, ready: sources.length > 0 && collections.length > 0 && !busy, upload: demoUploadRef })
 

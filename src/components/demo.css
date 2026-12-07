@@ -6,10 +6,6 @@
 
 .demo-spot { position: fixed; z-index: 80; pointer-events: none; border-radius: 16px; box-shadow: 0 0 0 3px #ff5e00, 0 0 0 9999px rgba(18, 21, 27, .38); transition: top .2s, left .2s, width .2s, height .2s; }
 .demo-card { position: fixed; z-index: 90; width: min(340px, calc(100vw - 24px)); max-height: calc(100vh - 96px); overflow: auto; padding: 18px; border-radius: 18px; background: #f7f8fa; color: #12151b; box-shadow: 0 30px 70px -20px rgba(0, 0, 0, .55), inset 0 0 0 1px rgba(18, 21, 27, .08); font-size: 14px; line-height: 1.5; }
-.demo-card[data-side="right"] { right: 16px; }
-.demo-card[data-side="left"] { left: 16px; }
-.demo-card[data-edge="bottom"] { bottom: 44px; }
-.demo-card[data-edge="top"] { top: 88px; }
 .demo-card h2 { margin: 2px 0 6px; font-size: 18px; }
 .demo-card p { margin: 0 0 10px; }
 .demo-kicker { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: #5b6472; }
@@ -23,4 +19,12 @@
 .demo-primary:disabled { opacity: .5; cursor: default; }
 .demo-secondary { padding: 8px 14px; background: rgba(18, 21, 27, .08); color: #12151b; }
 .demo-link { padding: 4px 6px; background: transparent; color: #5b6472; text-decoration: underline; }
-@media (max-width: 760px) { .ax[data-demo="true"] { padding-bottom: 48px; } .demo-card { left: 12px; right: 12px; width: auto; max-height: 45vh; } .demo-card[data-edge="bottom"] { bottom: 56px; } }
+.demo-note { color: #5b6472; font-size: 13px; }
+.demo-choices { display: flex; flex-wrap: wrap; gap: 8px; }
+.demo-card button:focus-visible, .demo-banner button:focus-visible { outline: 2px solid #ff5e00; outline-offset: 2px; }
+@media (max-width: 760px) { .ax[data-demo="true"] { padding-bottom: 48px; } .demo-card { width: calc(100vw - 24px); max-height: 46vh; padding: 14px; } }
+/* Phones: keep the workspace list on screen and its names readable while touring the hierarchy. */
+@media (max-width: 880px) { .ax[data-demo="true"] .ax-top { z-index: 5; } .ax[data-demo="true"] .ax-picker-panel { position: fixed; left: 12px; right: 12px; top: 64px; width: auto; max-height: 40vh; overflow: auto; } .ax[data-demo="true"] .ax-mobile-ws .ax-picker-panel button { max-width: none; } }
+/* Evidence step: the two quotes of an alert next to each other when there is room. */
+@media (min-width: 900px) { .ax[data-demo="true"] .radar-alert details > div { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: start; } .ax[data-demo="true"] .radar-alert details > div > * { margin: 0; } }
+@media (prefers-reduced-motion: reduce) { .demo-spot { transition: none; } }

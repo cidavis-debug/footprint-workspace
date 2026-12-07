@@ -2,12 +2,25 @@
 
 ## How it works
 
-1. "Try a demo" on the landing page opens `/demo`.
+1. "Try a demo" on the landing page (or the login screen) opens `/demo`.
 2. A visitor gets a new Supabase **anonymous** user. A signed-in real account is asked to confirm first, because the demo signs it out on that browser.
 3. The browser creates the workspace "Atlas Rover (demo)", reads the 10 files in `public/demo/atlas/` with the app's own extractor, uploads them to the `sources` bucket and inserts sources, claims and alerts.
-4. It opens `/app` with a 6-step walkthrough, a "Demo" badge, "Exit demo" and a banner.
+4. It adds sample sub-workspaces with copies of some files (17 uploads in total).
+5. It opens `/app` with a 7-step walkthrough, a "Demo" badge, "Exit demo" and a banner. "Skip tour" or Escape closes it; "Replay tour" in the banner restarts it.
 
-Each start is a fresh user and a fresh workspace. The new account also gets the usual empty "Personal" workspace.
+## Workspace tree
+
+| Workspace | Files |
+|---|---|
+| Atlas Rover (demo) | all 10, plus the 6 alerts |
+| - Power & Drive | BOM, MD-300 datasheet |
+| - - Battery | battery test plan |
+| - Controls & Comms | interface control document, integration test procedure |
+| - Thermal & Mechanical | thermal memo, email thread |
+
+Questions and Radar only look inside the selected workspace; a parent does not include its sub-workspaces. That is why the main one keeps all the files and the others hold copies.
+
+Each start is a fresh user and a fresh set of workspaces. The new account also gets the usual empty "Personal" workspace.
 
 ## Required setting
 
