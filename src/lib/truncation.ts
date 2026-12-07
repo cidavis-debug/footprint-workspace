@@ -1,7 +1,7 @@
 /** Limits applied while analysing long sources, and the plain-language notices that make them visible. No chunking: only the start of a long source is analysed. */
 
-export const MAX_ANALYSIS_CHARS = 60_000
-export const MAX_ANALYSIS_CLAIMS = 40
+export const MAX_ANALYSIS_CHARS = 150_000
+export const MAX_ANALYSIS_CLAIMS = 60
 
 /** Stored in sources.metadata.analysis_truncation (existing JSON field; no schema change). */
 export type AnalysisTruncation = { text_chars: number; analyzed_chars: number; claims_found: number; claims_kept: number }

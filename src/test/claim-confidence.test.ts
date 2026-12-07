@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { alertConfidence, confidenceLabel, staleHintText, staleSourceHint } from '@/lib/claim-confidence'
-import { analysisTruncation, truncationNotices, MAX_ANALYSIS_CHARS } from '@/lib/truncation'
+import { analysisTruncation, truncationNotices, MAX_ANALYSIS_CHARS, MAX_ANALYSIS_CLAIMS } from '@/lib/truncation'
 import { DEFAULT_GEMINI_MODEL, geminiEndpoint, geminiModel } from '@/lib/gemini-model'
 
 const sources = [{ id: 's1', title: 'Spec.pdf', updated_at: '2026-10-01T00:00:00Z' }, { id: 's2', title: 'Deck.pptx', updated_at: '2026-10-10T00:00:00Z' }, { id: 's3', title: 'Notes.docx' }]
@@ -45,14 +45,14 @@ describe('likely out-of-date hint', () => {
 describe('truncation notices', () => {
   it('records nothing when under the limits', () => expect(analysisTruncation(1000, 10)).toBeNull())
   it('records text and claim truncation', () => {
-    expect(analysisTruncation(MAX_ANALYSIS_CHARS + 5, 41)).toEqual({ text_chars: MAX_ANALYSIS_CHARS + 5, analyzed_chars: MAX_ANALYSIS_CHARS, claims_found: 41, claims_kept: 40 })
+    expect(analysisTruncation(MAX_ANALYSIS_CHARS + 5, MAX_ANALYSIS_CLAIMS + 1)).toEqual({ text_chars: MAX_ANALYSIS_CHARS + 5, analyzed_chars: MAX_ANALYSIS_CHARS, claims_found: MAX_ANALYSIS_CLAIMS + 1, claims_kept: MAX_ANALYSIS_CLAIMS })
   })
   it('turns metadata into plain notices', () => {
-    const n = truncationNotices({ truncated: true, original_chars: 350000, analysis_truncation: analysisTruncation(200000, 55) })
+    const n = truncationNotices({ truncated: true, original_chars: 350000, analysis_truncation: analysisTruncation(200000, 75) })
     expect(n).toHaveLength(3)
     expect(n[0]).toContain('first 200,000 characters')
-    expect(n[1]).toContain('Only the first 60,000 characters of this source were analyzed')
-    expect(n[2]).toContain('first 40 of 55')
+    expect(n[1]).toContain('Only the first 150,000 characters of this source were analyzed')
+    expect(n[2]).toContain('first 60 of 75')
     expect(truncationNotices({})).toEqual([])
     expect(truncationNotices(null)).toEqual([])
   })
