@@ -92,7 +92,7 @@ function Ingest() {
         </Reveal>
       </div>
       <div className="lp-steel lp-steel-dark lp-columns">
-        <Reveal dir="none"><b>Workspaces</b><p>One home per program for its sources, questions and alerts. Shared team access is on the roadmap.</p></Reveal>
+        <Reveal dir="none"><b>Workspaces</b><p>One home per program for its sources, questions and alerts. Invite teammates to a workspace as editors or viewers.</p></Reveal>
         <Reveal dir="none"><b>Sub-workspaces</b><p>Break a program into subsystems, several levels deep, each with its own files, questions and alerts.</p></Reveal>
         <Reveal dir="none"><b>Superfolders</b><p>Choose folders on your computer. The desktop app uploads new and changed files, so the workspace stays current.</p></Reveal>
       </div>

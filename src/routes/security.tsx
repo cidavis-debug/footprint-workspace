@@ -44,7 +44,7 @@ function DataJourney() {
 
 const verified = [
   { h: 'Access is workspace-scoped', t: 'Workspaces, collections, sources, conversations and engineering findings are protected by row-level rules that tie them to their workspace and its members.' },
-  { h: 'File access follows the workspace', t: 'Rules on the file store scope reads, uploads and deletes to the folder of a workspace you own.' },
+  { h: 'File access follows the workspace', t: 'Rules on the file store scope reads, uploads and deletes to the folder of a workspace you own or were invited to. Viewers can read but not change files.' },
   { h: 'Credentials stay on the server', t: 'The AI provider key is read on the server and is not sent to your browser.' },
   { h: 'Citations you can open', t: 'Answers list the sources they used, and the evidence drawer shows the excerpt behind each one.' },
 ] as const

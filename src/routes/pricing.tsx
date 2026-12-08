@@ -29,7 +29,7 @@ const rows: { label: string; vals: [string, string, string]; note?: string }[] =
   { label: 'Workspaces and sub-workspaces', vals: ['Included', 'Included', 'Included'] },
   { label: 'Cited answers', vals: ['Included', 'Included', 'Included'] },
   { label: 'Engineering Change Radar', vals: ['Included', 'Included', 'Included'] },
-  { label: 'Shared team access', vals: ['Roadmap', 'Roadmap', 'Roadmap'] },
+  { label: 'Shared team access', vals: ['Included', 'Included', 'Included'] },
   { label: 'Superfolders (desktop app)', vals: ['Early build', 'Early build', 'Early build'] },
   { label: 'Slack and Teams routing', vals: ['Roadmap', 'Roadmap', 'Roadmap'] },
 ]

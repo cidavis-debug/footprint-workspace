@@ -64,7 +64,7 @@ function Collections() {
           <p className="lp-mono lp-eyebrow">The boundary</p>
           <h2>The workspace is the boundary.</h2>
           <p>Sources, questions and answers are scoped to the workspace you are in. Superfolders and collections organize what is inside it. They are not separate permission groups.</p>
-          <div className="lp-glass lp-mini-glass"><b>Team access is planned</b><span>Sharing a workspace with teammates is on the roadmap.</span></div>
+          <div className="lp-glass lp-mini-glass"><b>Share a workspace</b><span>Invite teammates as editors or viewers. Their chats stay private.</span></div>
         </Reveal>
         <Reveal dir="none" className="lp-b-sub">
           <p className="lp-mono lp-eyebrow">Sub-workspaces</p>
@@ -83,12 +83,12 @@ function Collections() {
               <li>Workspaces and sub-workspaces</li>
               <li>Superfolders in the desktop app (early build)</li>
               <li>Search across every source in the active workspace</li>
+              <li>Shared team workspaces with editor and viewer roles</li>
             </ul>
           </div>
           <div>
             <p className="lp-mono lp-eyebrow lp-planned">Planned</p>
             <ul className="lp-checks lp-checks-muted">
-              <li>Shared team workspaces</li>
               <li>Direct Jira, Confluence, Slack and PLM connections</li>
               <li>Slack and Teams routing to the right owner</li>
               <li>EBOM-to-MBOM checks and change-order drafting</li>
