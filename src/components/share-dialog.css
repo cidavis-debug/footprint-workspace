@@ -23,8 +23,12 @@
 .sh-who small { color: #5c6674; }
 .sh-role { color: #5c6674; font-size: 13px; }
 .sh-note { margin: 16px 0 0; color: #5c6674; font-size: 12.5px; line-height: 1.45; }
-.sh-viewonly { margin-right: auto; align-self: center; font-size: 12.5px; color: #5c6674; }
+.sh-viewonly { margin-right: auto; align-self: center; white-space: nowrap; font-size: 12.5px; color: #5c6674; }
+@media (max-width: 640px) { .sh-viewonly span { display: none; } }
+/* The header sits above the page body, so the phone workspace picker is not drawn underneath it. */
+.ax .ax-top { z-index: 3; }
 .ax-ws .ax-ws-heading { margin-top: 14px; padding: 0 14px 4px; font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; opacity: .6; list-style: none; }
 .sh-join { max-width: 520px; margin: 0 auto; padding: 140px 20px 80px; }
-.sh-join h1 { overflow-wrap: anywhere; }
+.sh-join h1 { font-size: 30px; line-height: 1.2; overflow-wrap: anywhere; }
 .sh-join p { margin: 12px 0; }
+.ax-chat-bar .ax-chat-tool { white-space: nowrap; }

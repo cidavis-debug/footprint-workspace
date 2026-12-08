@@ -559,7 +559,7 @@ ${r.text}`), aiRead: true }
       {dragging && canEdit && <div className="ax-dropzone" aria-hidden="true"><span>Drop files to add them to this workspace</span></div>}
       <div className="ax-chat-bar">
         <div className="ax-column ax-chat-bar-inner">
-          {myRole === 'viewer' && <span className="sh-viewonly">View only · you can ask questions</span>}
+          {myRole === 'viewer' && <span className="sh-viewonly">View only<span> · you can ask questions</span></span>}
           {myRole && <button type="button" className="ax-chat-tool" onClick={() => { setMenu(null); setShareOpen(true) }}><Users size={15} aria-hidden="true" /> {myRole === 'owner' ? 'Share' : 'People'}</button>}
           <button type="button" className="ax-chat-tool" onClick={newChat} disabled={!activeWorkspace || (thread.length === 0 && !conversationId)}><SquarePen size={15} aria-hidden="true" /> New chat</button>
           <div className="ax-menu-wrap">
