@@ -1,6 +1,6 @@
 /** Draft pricing (a modeled hypothesis): a price per seat, billed annually, plus a platform fee per company. */
-export const SEAT_PER_MONTH = 60
-export const PLATFORM_FEE_PER_YEAR = 6000
+export const SEAT_PER_MONTH = 69
+export const PLATFORM_FEE_PER_YEAR = 6900
 /** Charged once, when a company starts: setup and data loading. Not part of the yearly price. */
 export const ONBOARDING_FEE_ONCE = 1500
 export const MIN_SEATS = 1

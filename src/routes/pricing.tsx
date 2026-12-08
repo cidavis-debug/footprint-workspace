@@ -6,7 +6,7 @@ import { MarketingPage, Rail, Reveal, SplitHeading, Stage } from '@/components/l
 import { annualPrice, clampSeats, MAX_SEATS, MIN_SEATS, ONBOARDING_FEE_ONCE, PLATFORM_FEE_PER_YEAR, SEAT_PER_MONTH, seatFeesPerYear, usd } from '@/lib/pricing'
 
 export const Route = createFileRoute('/pricing')({
-  head: () => pageHead('Pricing — Footprint AI', 'Pricing for Footprint AI: $60 per seat per month billed annually, plus a $6,000 per company yearly platform fee and a one-time $1,500 onboarding fee. Prices may change after design-partner pilots.'),
+  head: () => pageHead('Pricing — Footprint AI', 'Pricing for Footprint AI: $69 per seat per month billed annually, plus a $6,900 per company yearly platform fee and a one-time $1,500 onboarding fee. Prices may change after design-partner pilots.'),
   component: Pricing,
 })
 
