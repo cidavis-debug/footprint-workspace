@@ -3,7 +3,7 @@ import { createFileRoute, Navigate } from '@tanstack/react-router'
 import { useServerFn } from '@tanstack/react-start'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Button, Input } from '@/design-system/apple-inspired-bec754'
-import { ArrowUp, ChevronRight, Copy, Ellipsis, Eye, FilePlus2, FileText, History, Link2, Paperclip, Plus, RotateCw, Search, SlidersHorizontal, Sparkles, SquarePen, Square, Trash2, X } from 'lucide-react'
+import { ArrowUp, ChevronRight, Copy, Ellipsis, Eye, FilePlus2, FileText, History, Link2, Paperclip, Plus, RotateCw, Search, SlidersHorizontal, Sparkles, SquarePen, Square, Trash2, Users, X } from 'lucide-react'
 import { entryReady } from '@/components/app/entry'
 import { ChatMarkdown } from '@/components/chat-markdown'
 import { answerToMarkdown } from '@/lib/citation-markers'
@@ -34,6 +34,8 @@ import { canNest, MAX_WORKSPACE_DEPTH } from '@/lib/workspace-tree'
 import { reportDemoAnalysis, useDemoUpload, type DemoUploadFn, useDemoWorkspace } from '@/lib/demo-app'
 import { DEMO_LIMIT_MESSAGE, takeDemoQuestion } from '@/lib/demo-state'
 import { askWithRetry } from '@/lib/ask-retry'
+import { useWorkspaceAccess, withAccess } from '@/lib/sharing'
+import { ShareDialog } from '@/components/share-dialog'
 
 type BatchState = 'waiting' | 'working' | 'added' | 'skipped' | 'failed'
 type Workspace = WorkspaceNode
@@ -110,6 +112,12 @@ function Workspace() {
   const requestId = useRef(0)
   const analysisQueue = useRef<Promise<unknown>>(Promise.resolve())
   const currentWorkspace = useRef(activeWorkspace)
+  // Sharing: demo visitors are left out. Until the answer arrives nothing automatic is written.
+  const { access, ready: accessReady } = useWorkspaceAccess(user && !user.is_anonymous ? user.id : null, workspaces.map(w => w.id))
+  const myRole = access?.get(activeWorkspace)?.role
+  const canEdit = myRole !== 'viewer'
+  const [shareOpen, setShareOpen] = useState(false)
+  useEffect(() => { setShareOpen(false); setLinkOpen(false) }, [activeWorkspace])
   const mainRef = useRef<HTMLElement>(null)
   const dockRef = useRef<HTMLDivElement>(null)
   useEffect(() => {
@@ -125,12 +133,13 @@ function Workspace() {
   useEffect(() => { if (thread.length) lastTurn.current?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' }) }, [thread.length])
   useEffect(() => { setThread([]); setEvidence(null); setConversationId(null); setConversations([]); setTextResults(null); setPreviewId(null) }, [activeWorkspace])
   useEffect(() => {
+    if (!accessReady || !canEdit) return
     for (const s of sources) {
       if (s.source_type !== 'link' || s.status !== 'indexing' || autoFetched.current.has(s.id)) continue
       autoFetched.current.add(s.id)
       linkQueue.current = linkQueue.current.then(() => loadLinkRef.current?.(s.id)).catch(() => undefined)
     }
-  }, [sources])
+  }, [sources, accessReady, canEdit])
   // Search inside the text of every source (debounced); the box above still filters source names instantly.
   useEffect(() => {
     const q = search.trim()
@@ -431,11 +440,12 @@ ${r.text}`), aiRead: true }
   // Drag-and-drop: dropping files on the chat or the sources panel uses the same multi-file upload path.
   const hasFiles = (e: React.DragEvent) => Array.from(e.dataTransfer?.types ?? []).includes('Files')
   const dropProps = {
-    onDragOver: (e: React.DragEvent) => { if (!hasFiles(e)) return; e.preventDefault(); if (!dragging) setDragging(true) },
+    onDragOver: (e: React.DragEvent) => { if (!hasFiles(e)) return; e.preventDefault(); if (canEdit && !dragging) setDragging(true) },
     onDragLeave: (e: React.DragEvent) => { if (!(e.currentTarget as HTMLElement).contains(e.relatedTarget as Node | null)) setDragging(false) },
     onDrop: (e: React.DragEvent) => {
       if (!hasFiles(e)) return
       e.preventDefault(); setDragging(false)
+      if (!canEdit) { setNotice('You can view this workspace, but not add files to it.'); return }
       if (busy || !activeWorkspace) { setNotice('Wait for the current upload to finish, then drop again.'); return }
       const all = Array.from(e.dataTransfer.files)
       const ok = all.filter(f => isSupported(f.name))
@@ -443,6 +453,7 @@ ${r.text}`), aiRead: true }
       if (ok.length) void uploadFiles(ok)
     },
   }
+  const closeShare = () => setShareOpen(false)
   const openLink = () => { setLinkOpen(true); setSourcesOpen(true); setRightCollapsed(false) }
 
   const createWorkspace = async (name: string, parentId: string | null) => {
@@ -464,22 +475,22 @@ ${r.text}`), aiRead: true }
     <div className="ax-src-head">
       <div className="ax-panel-head"><h2>Sources</h2><span className="ax-count lp-mono">{listLoading ? '–' : sources.length}</span><button type="button" className="ax-iconbtn ax-close" aria-label="Close sources" onClick={() => setSourcesOpen(false)}><X size={16} aria-hidden="true" /></button></div>
       <label className="ax-search"><Search size={15} aria-hidden="true" /><input aria-label="Search sources" placeholder="Search sources" value={search} onChange={e => setSearch(e.target.value)} /></label>
-      <div className="ax-menu-wrap">
+      {canEdit && <div className="ax-menu-wrap">
         <button type="button" className="ax-addsrc ax-menu-trigger" aria-haspopup="menu" aria-expanded={menu === 'add'} onClick={() => setMenu(m => m === 'add' ? null : 'add')} disabled={busy}><Plus size={16} aria-hidden="true" /> Add source</button>
         {menu === 'add' && <div className="ax-menu" role="menu">
           <button type="button" role="menuitem" onClick={() => { setMenu(null); openUpload() }}><FilePlus2 size={15} aria-hidden="true" /> Upload file<span className="lp-mono">PDF · DOCX · PPTX · XLSX · CSV · JSON · VTT · MD · TXT · IMG</span></button>
           <button type="button" role="menuitem" onClick={() => { setMenu(null); setLinkOpen(true) }}><Link2 size={15} aria-hidden="true" /> Add link<span className="lp-mono">web page</span></button>
           <p className="ax-menu-note" role="note">{AI_NOTICE}</p>
         </div>}
-      </div>
-      {linkOpen && <form className="ax-inline" onSubmit={e => { e.preventDefault(); void addLink() }}>
+      </div>}
+      {canEdit && linkOpen && <form className="ax-inline" onSubmit={e => { e.preventDefault(); void addLink() }}>
         <Input aria-label="Link URL" type="url" placeholder="https://…" value={linkUrl} onChange={e => setLinkUrl(e.target.value)} autoFocus />
         <Button type="submit" size="sm" loading={busy}>Add</Button>
       </form>}
     </div>
 
     {notice && sourcesOpen && <p role="status" className={`ax-note ax-dismissible${notice.endsWith('…') ? ' ax-busy' : ''}`} key={noticeState.id}><span>{notice}</span><button type="button" className="ax-notice-x" aria-label="Dismiss message" onClick={() => setNotice('')}><X size={14} aria-hidden="true" /></button></p>}
-    <EngineeringAlerts workspaceId={activeWorkspace} refreshKey={alertKey} onAsk={q => setPrefill(p => ({ text: q, n: (p?.n ?? 0) + 1 }))} />
+    <EngineeringAlerts readOnly={!canEdit} workspaceId={activeWorkspace} refreshKey={alertKey} onAsk={q => setPrefill(p => ({ text: q, n: (p?.n ?? 0) + 1 }))} />
     {focusSource && <p className="ax-note">Cited source: <strong>{focusSource}</strong></p>}
 
     {search.trim().length >= MIN_QUERY_CHARS && <section className="ax-hits" aria-label="Matches in document text" aria-live="polite">
@@ -511,9 +522,9 @@ ${r.text}`), aiRead: true }
                   <button type="button" className="ax-iconbtn ax-menu-trigger" aria-label={`Actions for ${src.title}`} aria-haspopup="menu" aria-expanded={menu === src.id} onClick={() => setMenu(m => m === src.id ? null : src.id)}><Ellipsis size={16} aria-hidden="true" /></button>
                   {menu === src.id && <div className="ax-menu ax-menu-right" role="menu">
                     <button type="button" role="menuitem" onClick={() => { setMenu(null); setPreviewId(src.id) }}><Eye size={15} aria-hidden="true" /> Preview text</button>
-                    {isLink(src.source_type) && <button type="button" role="menuitem" disabled={fetchingLink === src.id} onClick={() => { setMenu(null); setExpanded(src.id); void loadLink(src.id) }}><RotateCw size={15} aria-hidden="true" /> Re-fetch page</button>}
-                    <button type="button" role="menuitem" disabled={src.status !== 'ready' || analyzing === src.id} onClick={() => { setMenu(null); setExpanded(src.id); void analyze(src.id) }}><RotateCw size={15} aria-hidden="true" /> {src.engineering_analysis_status === 'complete' ? 'Reanalyze' : 'Analyze'}</button>
-                    <button type="button" role="menuitem" className="ax-danger" onClick={() => { setMenu(null); void removeSource(src) }}><Trash2 size={15} aria-hidden="true" /> Remove</button>
+                    {canEdit && isLink(src.source_type) && <button type="button" role="menuitem" disabled={fetchingLink === src.id} onClick={() => { setMenu(null); setExpanded(src.id); void loadLink(src.id) }}><RotateCw size={15} aria-hidden="true" /> Re-fetch page</button>}
+                    {canEdit && <><button type="button" role="menuitem" disabled={src.status !== 'ready' || analyzing === src.id} onClick={() => { setMenu(null); setExpanded(src.id); void analyze(src.id) }}><RotateCw size={15} aria-hidden="true" /> {src.engineering_analysis_status === 'complete' ? 'Reanalyze' : 'Analyze'}</button>
+                    <button type="button" role="menuitem" className="ax-danger" onClick={() => { setMenu(null); void removeSource(src) }}><Trash2 size={15} aria-hidden="true" /> Remove</button></>}
                   </div>}
                 </div>
               </div>
@@ -521,15 +532,15 @@ ${r.text}`), aiRead: true }
                 <button type="button" className="ax-linkbtn" onClick={() => setPreviewId(src.id)}><Eye size={13} aria-hidden="true" /> Preview text</button>
                 <p className="lp-mono ax-src-meta">{isLink(src.source_type) ? 'Link' : 'File'} · {ind.label}</p>
                 {src.status === 'ready'
-                  ? <SourceEngineering sourceId={src.id} status={src.engineering_analysis_status} summary={src.engineering_summary} busy={analyzing === src.id} onReanalyze={() => void analyze(src.id)} defaultOpen />
+                  ? <SourceEngineering readOnly={!canEdit} sourceId={src.id} status={src.engineering_analysis_status} summary={src.engineering_summary} busy={analyzing === src.id} onReanalyze={() => void analyze(src.id)} defaultOpen />
                   : <p className={`ax-note${isLink(src.source_type) && src.status !== 'error' && src.status !== 'ready' ? ' ax-busy' : ''}`}>{isLink(src.source_type) ? (src.status === 'error' ? 'Could not read this page. Try “Re-fetch page” from the ⋯ menu, or save it as a PDF and upload that.' : 'Reading the page…') : 'Engineering analysis is available once the source has readable text.'}</p>}
               </div>}
             </li>
           })
-        : <li className="ax-empty"><b>{sources.length > 0 ? 'No file names match.' : 'No sources yet.'}</b><span>{sources.length > 0 ? 'Text matches, if any, are listed above.' : 'Add a file or a link to begin.'}</span></li>}
+        : <li className="ax-empty"><b>{sources.length > 0 ? 'No file names match.' : 'No sources yet.'}</b><span>{sources.length > 0 ? 'Text matches, if any, are listed above.' : canEdit ? 'Add a file or a link to begin.' : 'An owner or editor can add some.'}</span></li>}
     </ul>
 
-    <details className="ax-manage">
+    {canEdit && <details className="ax-manage">
       <summary><SlidersHorizontal size={14} aria-hidden="true" /> Manage<ChevronRight size={14} className="ax-chev" aria-hidden="true" /></summary>
       <div className="ax-manage-body">
         {collectionId && <form className="ax-inline ax-collection" onSubmit={e => { e.preventDefault(); void renameCollection() }}>
@@ -540,14 +551,16 @@ ${r.text}`), aiRead: true }
         <button type="button" className="ax-wide" onClick={() => void analyzeExisting(true)} disabled={!!bulk}><RotateCw size={15} aria-hidden="true" /> Re-check all sources for conflicts</button>
         {bulk && <span role="status" className="lp-mono ax-note ax-busy">{bulk}</span>}
       </div>
-    </details>
+    </details>}
   </aside>
 
-  return <AppShell workspaces={workspaces} value={activeWorkspace} onChange={setActiveWorkspace} onCreate={createWorkspace} busy={busy} mode="ask" email={user.email ?? null} loading={dataLoading} onSources={() => setSourcesOpen(o => !o)} onSignOut={signOut} right={sourcesPanel} rightOpen={sourcesOpen} onRightClose={() => setSourcesOpen(false)} rightCollapsed={rightCollapsed} onToggleRight={() => setRightCollapsed(c => !c)}>
+  return <AppShell workspaces={withAccess(workspaces, access)} value={activeWorkspace} onChange={setActiveWorkspace} onCreate={createWorkspace} busy={busy} mode="ask" email={user.email ?? null} loading={dataLoading} onSources={() => setSourcesOpen(o => !o)} onSignOut={signOut} right={sourcesPanel} rightOpen={sourcesOpen} onRightClose={() => setSourcesOpen(false)} rightCollapsed={rightCollapsed} onToggleRight={() => setRightCollapsed(c => !c)}>
     <main className="ax-chat" ref={mainRef} data-dragging={dragging} {...dropProps}>
-      {dragging && <div className="ax-dropzone" aria-hidden="true"><span>Drop files to add them to this workspace</span></div>}
+      {dragging && canEdit && <div className="ax-dropzone" aria-hidden="true"><span>Drop files to add them to this workspace</span></div>}
       <div className="ax-chat-bar">
         <div className="ax-column ax-chat-bar-inner">
+          {myRole === 'viewer' && <span className="sh-viewonly">View only · you can ask questions</span>}
+          {myRole && <button type="button" className="ax-chat-tool" onClick={() => { setMenu(null); setShareOpen(true) }}><Users size={15} aria-hidden="true" /> {myRole === 'owner' ? 'Share' : 'People'}</button>}
           <button type="button" className="ax-chat-tool" onClick={newChat} disabled={!activeWorkspace || (thread.length === 0 && !conversationId)}><SquarePen size={15} aria-hidden="true" /> New chat</button>
           <div className="ax-menu-wrap">
             <button type="button" className="ax-chat-tool ax-menu-trigger" aria-haspopup="menu" aria-expanded={menu === 'history'} disabled={!activeWorkspace} onClick={() => { const opening = menu !== 'history'; setMenu(opening ? 'history' : null); if (opening) void loadConversations() }}><History size={15} aria-hidden="true" /> History</button>
@@ -568,7 +581,7 @@ ${r.text}`), aiRead: true }
             <p className="lp-mono ax-kicker">Ask mode</p>
             <h1>Ask what your team knows.</h1>
             <p>Ask across every source in this workspace. Answers cite what they used.</p>
-            {!listLoading && sources.length === 0 && activeWorkspace && <ol className="ax-onboard" aria-label="Getting started">
+            {!listLoading && sources.length === 0 && activeWorkspace && canEdit && <ol className="ax-onboard" aria-label="Getting started">
               <li><b>Add sources</b><span>Upload PDFs, decks, spreadsheets, notes or exports, or add a link.</span><span className="ax-onboard-actions"><button type="button" className="ax-wide" onClick={openUpload}><FilePlus2 size={15} aria-hidden="true" /> Upload files</button><button type="button" className="ax-wide" onClick={openLink}><Link2 size={15} aria-hidden="true" /> Add a link</button></span></li>
               <li><b>Ask</b><span>Ask a question. Answers cite the sources they used.</span></li>
               <li><b>Check Radar</b><span>Review conflicts Footprint finds between your documents.</span></li>
@@ -596,7 +609,7 @@ ${r.text}`), aiRead: true }
         <div className="ax-column">
           {batch.length > 1 && <ul className="ax-batch" aria-label="Upload progress">{batch.map((r, i) => <li key={i} data-state={r.state}><span>{r.name}</span><em>{r.state === 'working' ? 'uploading…' : r.state === 'added' ? 'added' : r.state === 'skipped' ? 'skipped' : r.state === 'failed' ? 'failed' : 'waiting'}</em></li>)}</ul>}
           {notice && <p className={`ax-notice ax-dismissible${notice.endsWith('…') ? ' ax-busy' : ''}`} role="status" key={noticeState.id}><span>{notice}</span><button type="button" className="ax-notice-x" aria-label="Dismiss message" onClick={() => setNotice('')}><X size={14} aria-hidden="true" /></button></p>}
-          <PromptBar prefill={prefill} onSend={q => void ask(q)} onUpload={openUpload} onAddLink={openLink} asking={asking} onStop={stop} placeholder={asking ? 'Thinking…' : 'Ask your engineering sources…'} />
+          <PromptBar prefill={prefill} onSend={q => void ask(q)} {...(canEdit ? { onUpload: openUpload, onAddLink: openLink } : {})} asking={asking} onStop={stop} placeholder={asking ? 'Thinking…' : 'Ask your engineering sources…'} />
           <p className="ax-hint lp-mono ax-ai-notice">{AI_NOTICE}</p>
           <p className="ax-hint lp-mono">{statusLine} <span>Shift + Enter for new line</span></p>
         </div>
@@ -604,6 +617,7 @@ ${r.text}`), aiRead: true }
     </main>
     <input ref={fileInput} type="file" hidden accept={ACCEPT_ATTR} multiple onChange={e => { const fs = Array.from(e.target.files ?? []); e.target.value = ''; if (fs.length) void uploadFiles(fs) }} />
     <SourcePreview sourceId={previewId} onClose={() => setPreviewId(null)} />
+    {shareOpen && myRole && <ShareDialog workspaceId={activeWorkspace} workspaceName={workspaces.find(w => w.id === activeWorkspace)?.name ?? 'Workspace'} userId={user.id} role={myRole} onClose={closeShare} onLeft={() => window.location.assign('/app')} />}
     <SourceEvidenceDrawer source={evidence?.source ?? null} claims={evidence?.claims ?? []} quote={evidence?.quote} location={evidence?.location ?? null} passage={evidence?.passage ?? null} onClose={() => setEvidence(null)} />
   </AppShell>
 }
@@ -619,15 +633,15 @@ async function toBase64(file: File): Promise<string> {
   return btoa(bin)
 }
 
-function PromptBar({ prefill, onSend, onUpload, onAddLink, asking, onStop, placeholder }: { prefill: { text: string; n: number } | null; onSend: (q: string) => void; onUpload: () => void; onAddLink: () => void; asking: boolean; onStop: () => void; placeholder: string }) {
+function PromptBar({ prefill, onSend, onUpload, onAddLink, asking, onStop, placeholder }: { prefill: { text: string; n: number } | null; onSend: (q: string) => void; /** Left out for view-only members. */ onUpload?: () => void; onAddLink?: () => void; asking: boolean; onStop: () => void; placeholder: string }) {
   const [value, setValue] = useState('')
   const area = useRef<HTMLTextAreaElement>(null)
   useEffect(() => { if (prefill) { setValue(prefill.text); area.current?.focus() } }, [prefill])
   const submit = () => { const q = value.trim(); if (!q || asking) return; onSend(q); setValue('') }
   useEffect(() => { const el = area.current; if (!el) return; el.style.height = 'auto'; el.style.height = `${Math.min(el.scrollHeight, 180)}px` }, [value])
   return <form className="ax-composer" onSubmit={e => { e.preventDefault(); submit() }}>
-    <button type="button" className="ax-iconbtn" aria-label="Upload a file" title="Upload a file" onClick={onUpload}><Paperclip size={18} aria-hidden="true" /></button>
-    <button type="button" className="ax-iconbtn ax-link-btn" aria-label="Add a link" title="Add a link" onClick={onAddLink}><Link2 size={18} aria-hidden="true" /></button>
+    {onUpload && <button type="button" className="ax-iconbtn" aria-label="Upload a file" title="Upload a file" onClick={onUpload}><Paperclip size={18} aria-hidden="true" /></button>}
+    {onAddLink && <button type="button" className="ax-iconbtn ax-link-btn" aria-label="Add a link" title="Add a link" onClick={onAddLink}><Link2 size={18} aria-hidden="true" /></button>}
     <textarea ref={area} rows={1} aria-label="Ask your workspace" placeholder={placeholder} value={value} disabled={asking} onChange={e => setValue(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); submit() } }} />
     {asking
       ? <button type="button" className="ax-send ax-stop" aria-label="Stop generating" title="Stop generating" onClick={onStop}><Square size={14} fill="currentColor" aria-hidden="true" /></button>

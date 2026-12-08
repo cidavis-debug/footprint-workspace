@@ -15,6 +15,7 @@ import { alertConfidence, staleHintText, staleSourceHint } from '@/lib/claim-con
 import { truncationNotices } from '@/lib/truncation'
 import { alertQuestion, filterAlerts, radarFilters, type RadarFilter } from '@/lib/engineering-data'
 import { getRadar, reviewRadarAlert } from '@/lib/radar.functions'
+import { useWorkspaceAccess, withAccess } from '@/lib/sharing'
 import { buildRadarReport, reportFileName, reportToHtml, reportToMarkdown } from '@/lib/radar-report'
 
 const radarQuery = (userId: string, workspaceId?: string) => queryOptions({ queryKey: ['radar', userId, workspaceId], queryFn: () => getRadar({ data: { workspaceId } }) })
@@ -59,7 +60,9 @@ function Radar() {
     setTimeout(() => URL.revokeObjectURL(url), 60_000)
   }
   const { user, signOut } = useAuth()
-  return <AppShell workspaces={data.workspaces} value={data.workspaceId} onChange={id => { setSourceId(null); void navigate({ search: { workspace: id } }) }} mode="radar" email={user?.email ?? null} onSignOut={signOut}><main className="radar-shell">
+  const { access } = useWorkspaceAccess(user && !user.is_anonymous ? user.id : null, data.workspaces.map(w => w.id))
+  const canEdit = access?.get(data.workspaceId)?.role !== 'viewer'
+  return <AppShell workspaces={withAccess(data.workspaces, access)} value={data.workspaceId} onChange={id => { setSourceId(null); void navigate({ search: { workspace: id } }) }} mode="radar" email={user?.email ?? null} onSignOut={signOut}><main className="radar-shell">
     <section className="radar-main">
       <p className="section-kicker">Engineering Change Radar</p><h1 className="font-heading text-h1">Radar</h1>
       <div className="radar-filters" role="group" aria-label="Filter engineering alerts">{radarFilters.map(f => <Button key={f} variant={f === filter ? 'primary' : 'ghost'} size="sm" aria-pressed={f === filter} onClick={() => setFilter(f)}>{f}</Button>)}</div>
@@ -88,7 +91,7 @@ function Radar() {
           {a.affected_systems.length > 0 && <p className="text-muted-foreground">Affected systems: {a.affected_systems.join(', ')}</p>}
           <details><summary className="engineering-summary">Claims & evidence</summary><div className="space-y-4 mt-4">{claims.map((c, i) => <div key={c.id}><p className="text-sm text-muted-foreground">{i === 0 ? 'New claim' : 'Related existing claim'}</p><ClaimEvidence claim={c} location={data.locations[c.id]} onSource={() => setSourceId(c.source_id)} /></div>)}{claims.length === 0 && <p className="text-muted-foreground">Supporting claims are no longer available.</p>}</div></details>
           <div className="flex flex-wrap gap-2">{sources.map(s => <CitationChip key={s.id} href="#evidence" kind={s.source_type === 'file' ? 'file' : 'link'} onClick={e => { e.preventDefault(); setSourceId(s.id) }}>{s.title}</CitationChip>)}</div>
-          <div className="flex flex-wrap gap-2"><Link to="/app" search={{ workspace: data.workspaceId, ask: alertQuestion(a.title, sources.map(s => s.title)) }} className="site-link">Ask about this</Link><Button size="sm" variant="quiet" disabled={busy === a.id} onClick={() => void update(a.id, 'reviewed')}><Icon name="Check" /> Review</Button><Button size="sm" variant="quiet" disabled={busy === a.id} onClick={() => void update(a.id, 'resolved')}>Resolve</Button><Button size="sm" variant="ghost" disabled={busy === a.id} onClick={() => void update(a.id, 'dismissed')}><Icon name="X" /> Dismiss</Button></div>
+          <div className="flex flex-wrap gap-2"><Link to="/app" search={{ workspace: data.workspaceId, ask: alertQuestion(a.title, sources.map(s => s.title)) }} className="site-link">Ask about this</Link>{canEdit && <><Button size="sm" variant="quiet" disabled={busy === a.id} onClick={() => void update(a.id, 'reviewed')}><Icon name="Check" /> Review</Button><Button size="sm" variant="quiet" disabled={busy === a.id} onClick={() => void update(a.id, 'resolved')}>Resolve</Button><Button size="sm" variant="ghost" disabled={busy === a.id} onClick={() => void update(a.id, 'dismissed')}><Icon name="X" /> Dismiss</Button></>}</div>
         </article>
       })}</div>}
     </section>

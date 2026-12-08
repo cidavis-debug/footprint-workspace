@@ -18,7 +18,7 @@ export function analysisLabel(status: string) {
   return status === 'processing' ? 'Analyzing' : status === 'complete' ? 'Analyzed' : status === 'failed' ? 'Analysis failed' : 'Not analyzed'
 }
 
-export function SourceEngineering({ sourceId, status, summary, onReanalyze, busy, defaultOpen = false }: { sourceId: string; status: string; summary: string | null; onReanalyze: () => void; busy: boolean; defaultOpen?: boolean }) {
+export function SourceEngineering({ sourceId, status, summary, onReanalyze, busy, defaultOpen = false, readOnly = false }: { sourceId: string; status: string; summary: string | null; onReanalyze: () => void; busy: boolean; defaultOpen?: boolean; /** Viewers of a shared workspace see claims but cannot change them. */ readOnly?: boolean }) {
   const [open, setOpen] = useState(defaultOpen)
   const [claims, setClaims] = useState<Claim[]>([])
   const [editing, setEditing] = useState<string | null>(null)
@@ -70,19 +70,19 @@ export function SourceEngineering({ sourceId, status, summary, onReanalyze, busy
             <p className="text-muted-foreground">Confidence: {confidenceLabel(c.confidence)} ({Math.round(c.confidence * 100)}%)</p>
             {c.evidence_excerpt && <p className="text-muted-foreground">“{c.evidence_excerpt}”</p>}
             {editing === c.id && <form className="mt-1 flex gap-2" onSubmit={e => { e.preventDefault(); void save(c.id) }}><Input aria-label="Claim value" value={draft} onChange={e => setDraft(e.target.value)} autoFocus /><Button type="submit" size="sm" variant="quiet">Save</Button></form>}
-            <div className="flex gap-2">
+            {!readOnly && <div className="flex gap-2">
               <Button size="sm" variant="ghost" onClick={() => { setEditing(c.id); setDraft(c.value) }}>Edit</Button>
               <Button size="sm" variant="ghost" onClick={() => void remove(c.id)}>Delete</Button>
-            </div>
+            </div>}
           </div>}
         </div>
       })}
-      <Button size="sm" variant="quiet" onClick={onReanalyze} loading={busy}>{status === 'failed' ? 'Retry analysis' : 'Reanalyze'}</Button>
+      {!readOnly && <Button size="sm" variant="quiet" onClick={onReanalyze} loading={busy}>{status === 'failed' ? 'Retry analysis' : 'Reanalyze'}</Button>}
     </div>
   </details>
 }
 
-export function EngineeringAlerts({ workspaceId, refreshKey, onAsk }: { workspaceId: string; refreshKey: number; onAsk?: (question: string) => void }) {
+export function EngineeringAlerts({ workspaceId, refreshKey, onAsk, readOnly = false }: { workspaceId: string; refreshKey: number; onAsk?: (question: string) => void; readOnly?: boolean }) {
   const [alerts, setAlerts] = useState<Alert[]>([])
   const [error, setError] = useState('')
   // Engineering Review stays collapsed until the user opens it, including after switching workspaces.
@@ -110,9 +110,11 @@ export function EngineeringAlerts({ workspaceId, refreshKey, onAsk }: { workspac
         <p>{a.summary}</p>
         <div className="flex gap-2">
           {onAsk && <Button size="sm" variant="ghost" onClick={() => onAsk(alertQuestion(a.title))}>Ask about this</Button>}
-          <Button size="sm" variant="ghost" onClick={() => void setStatus(a.id, 'reviewed')}>Mark reviewed</Button>
-          <Button size="sm" variant="ghost" onClick={() => void setStatus(a.id, 'resolved')}>Resolve</Button>
-          <Button size="sm" variant="ghost" onClick={() => void setStatus(a.id, 'dismissed')}>Dismiss</Button>
+          {!readOnly && <>
+            <Button size="sm" variant="ghost" onClick={() => void setStatus(a.id, 'reviewed')}>Mark reviewed</Button>
+            <Button size="sm" variant="ghost" onClick={() => void setStatus(a.id, 'resolved')}>Resolve</Button>
+            <Button size="sm" variant="ghost" onClick={() => void setStatus(a.id, 'dismissed')}>Dismiss</Button>
+          </>}
         </div>
       </div>)}
     </div>

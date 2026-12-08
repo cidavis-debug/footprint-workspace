@@ -3,7 +3,7 @@
 export const MAX_WORKSPACE_DEPTH = 3
 export const LEVEL_NAMES = ['workspace', 'sub-workspace', 'sub-sub-workspace'] as const
 
-export type WsNode = { id: string; name: string; parent_id: string | null }
+export type WsNode = { id: string; name: string; parent_id: string | null; /** My role and whether someone else owns it; set only when sharing is available. */ role?: 'owner' | 'editor' | 'viewer'; shared?: boolean }
 export type TreeNode<T extends WsNode = WsNode> = T & { depth: number; children: TreeNode<T>[] }
 
 /** The parent chain of a workspace (nearest parent first). Stops at unknown parents and never loops on bad data. */

@@ -1,5 +1,6 @@
 import { ChevronRight, Plus } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import './share-dialog.css'
 import { ancestorIds, buildTree, LEVEL_NAMES, MAX_WORKSPACE_DEPTH, type TreeNode, type WsNode } from '@/lib/workspace-tree'
 
 type Props = {
@@ -22,6 +23,7 @@ export function WorkspaceTree({ workspaces, value, onChange, onCreate, busy }: P
   const [name, setName] = useState('')
   const rootRef = useRef<HTMLUListElement>(null)
   const tree = useMemo(() => buildTree(workspaces), [workspaces])
+  const own = tree.filter(n => !n.shared), shared = tree.filter(n => n.shared)
 
   const remember = (next: Set<string>) => { try { localStorage.setItem(STORE, JSON.stringify([...next])) } catch { /* ignore */ } return next }
   const open = (ids: string[]) => setExpanded(cur => ids.every(i => cur.has(i)) ? cur : remember(new Set([...cur, ...ids])))
@@ -48,7 +50,7 @@ export function WorkspaceTree({ workspaces, value, onChange, onCreate, busy }: P
   const renderNode = (n: TreeNode): ReactNode => {
     const hasKids = n.children.length > 0
     const isOpen = expanded.has(n.id)
-    const canAdd = !!onCreate && n.depth < MAX_WORKSPACE_DEPTH
+    const canAdd = !!onCreate && n.depth < MAX_WORKSPACE_DEPTH && n.role !== 'viewer'
     const childLevel = LEVEL_NAMES[n.depth] ?? 'workspace'
     return <li key={n.id} role="treeitem" aria-level={n.depth} aria-selected={value === n.id} aria-expanded={hasKids ? isOpen : undefined} className="ax-ws-node">
       <div className="ax-ws-row" data-depth={n.depth}>
@@ -68,5 +70,9 @@ export function WorkspaceTree({ workspaces, value, onChange, onCreate, busy }: P
     </li>
   }
 
-  return <ul ref={rootRef} className="ax-ws" role="tree" aria-label="Workspaces">{tree.map(renderNode)}</ul>
+  return <ul ref={rootRef} className="ax-ws" role="tree" aria-label="Workspaces">
+    {own.map(renderNode)}
+    {shared.length > 0 && <li role="presentation" className="ax-ws-heading">Shared with you</li>}
+    {shared.map(renderNode)}
+  </ul>
 }
