@@ -10,6 +10,8 @@ import { AppSkeleton } from '@/components/app/loader'
 import { useAuth } from '@/hooks/use-auth'
 import { SeverityBadge } from '@/components/engineering-context'
 import { SourceChangeCard } from '@/components/source-change-card'
+import { SourcePreview } from '@/components/source-preview'
+import { RadarInsights } from '@/components/radar-insights'
 import { ClaimEvidence, SourceEvidenceDrawer } from '@/components/source-evidence-drawer'
 import { alertConfidence, staleHintText, staleSourceHint } from '@/lib/claim-confidence'
 import { truncationNotices } from '@/lib/truncation'
@@ -37,6 +39,11 @@ function Radar() {
   const review = useServerFn(reviewRadarAlert)
   const [filter, setFilter] = useState<RadarFilter>('All')
   const [sourceId, setSourceId] = useState<string | null>(null)
+  const [sourceQuote, setSourceQuote] = useState<{ quote: string; location: string | null } | null>(null)
+  const [previewId, setPreviewId] = useState<string | null>(null)
+  const [previewHighlight, setPreviewHighlight] = useState<string | null>(null)
+  const openSource = (id: string, q: { quote: string; location: string | null } | null = null) => { setSourceQuote(q); setSourceId(id) }
+  const openPreview = (id: string, h: string | null = null) => { setSourceId(null); setPreviewHighlight(h); setPreviewId(id) }
   const [busy, setBusy] = useState('')
   const [error, setError] = useState('')
   const visible = filterAlerts(data.alerts, data.claims, filter)
@@ -62,7 +69,7 @@ function Radar() {
   const { user, signOut } = useAuth()
   const { access } = useWorkspaceAccess(user && !user.is_anonymous ? user.id : null, data.workspaces.map(w => w.id))
   const canEdit = access?.get(data.workspaceId)?.role !== 'viewer'
-  return <AppShell workspaces={withAccess(data.workspaces, access)} value={data.workspaceId} onChange={id => { setSourceId(null); void navigate({ search: { workspace: id } }) }} mode="radar" email={user?.email ?? null} onSignOut={signOut}><main className="radar-shell">
+  return <AppShell workspaces={withAccess(data.workspaces, access)} value={data.workspaceId} onChange={id => { setSourceId(null); setPreviewId(null); void navigate({ search: { workspace: id } }) }} mode="radar" email={user?.email ?? null} onSignOut={signOut}><main className="radar-shell">
     <section className="radar-main">
       <p className="section-kicker">Engineering Change Radar</p><h1 className="font-heading text-h1">Radar</h1>
       <div className="radar-filters" role="group" aria-label="Filter engineering alerts">{radarFilters.map(f => <Button key={f} variant={f === filter ? 'primary' : 'ghost'} size="sm" aria-pressed={f === filter} onClick={() => setFilter(f)}>{f}</Button>)}</div>
@@ -89,12 +96,14 @@ function Radar() {
           <h2 className="font-heading text-h2">{a.title}</h2><p>{a.summary}</p>
           {current && <p className="text-muted-foreground">{current}</p>}
           {a.affected_systems.length > 0 && <p className="text-muted-foreground">Affected systems: {a.affected_systems.join(', ')}</p>}
-          <details><summary className="engineering-summary">Claims & evidence</summary><div className="space-y-4 mt-4">{claims.map((c, i) => <div key={c.id}><p className="text-sm text-muted-foreground">{i === 0 ? 'New claim' : 'Related existing claim'}</p><ClaimEvidence claim={c} location={data.locations[c.id]} onSource={() => setSourceId(c.source_id)} /></div>)}{claims.length === 0 && <p className="text-muted-foreground">Supporting claims are no longer available.</p>}</div></details>
-          <div className="flex flex-wrap gap-2">{sources.map(s => <CitationChip key={s.id} href="#evidence" kind={s.source_type === 'file' ? 'file' : 'link'} onClick={e => { e.preventDefault(); setSourceId(s.id) }}>{s.title}</CitationChip>)}</div>
+          <details><summary className="engineering-summary">Claims & evidence</summary><div className="space-y-4 mt-4">{claims.map((c, i) => <div key={c.id}><p className="text-sm text-muted-foreground">{i === 0 ? 'New claim' : 'Related existing claim'}</p><ClaimEvidence claim={c} location={data.locations[c.id]} onSource={() => openSource(c.source_id, c.evidence_excerpt ? { quote: c.evidence_excerpt, location: data.locations[c.id] ?? null } : null)} onView={() => openPreview(c.source_id, c.evidence_excerpt || null)} /></div>)}{claims.length === 0 && <p className="text-muted-foreground">Supporting claims are no longer available.</p>}</div></details>
+          <div className="flex flex-wrap gap-2">{sources.map(s => <CitationChip key={s.id} href="#evidence" kind={s.source_type === 'file' ? 'file' : 'link'} onClick={e => { e.preventDefault(); openSource(s.id) }}>{s.title}</CitationChip>)}</div>
           <div className="flex flex-wrap gap-2"><Link to="/app" search={{ workspace: data.workspaceId, ask: alertQuestion(a.title, sources.map(s => s.title)) }} className="site-link">Ask about this</Link>{canEdit && <><Button size="sm" variant="quiet" disabled={busy === a.id} onClick={() => void update(a.id, 'reviewed')}><Icon name="Check" /> Review</Button><Button size="sm" variant="quiet" disabled={busy === a.id} onClick={() => void update(a.id, 'resolved')}>Resolve</Button><Button size="sm" variant="ghost" disabled={busy === a.id} onClick={() => void update(a.id, 'dismissed')}><Icon name="X" /> Dismiss</Button></>}</div>
         </article>
       })}</div>}
+      <RadarInsights alerts={data.alerts} claims={data.claims} sources={data.sources} changes={data.changes} onOpenSource={id => openPreview(id)} />
     </section>
-    <SourceEvidenceDrawer source={data.sources.find(s => s.id === sourceId) ?? null} claims={data.claims.filter(c => c.source_id === sourceId)} onClose={() => setSourceId(null)} />
+    <SourceEvidenceDrawer source={data.sources.find(s => s.id === sourceId) ?? null} claims={data.claims.filter(c => c.source_id === sourceId)} quote={sourceQuote?.quote} location={sourceQuote?.location ?? null} onViewFull={openPreview} onClose={() => setSourceId(null)} />
+    <SourcePreview sourceId={previewId} highlight={previewHighlight} onClose={() => { setPreviewId(null); setPreviewHighlight(null) }} />
   </main></AppShell>
 }

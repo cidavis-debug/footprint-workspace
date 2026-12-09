@@ -409,3 +409,29 @@ details[open] > .engineering-review-heading::after { transform: rotate(45deg); }
 .radar-old { text-decoration: line-through; opacity: .65; } .radar-new { font-weight: 600; }
 .engineering-passage mark { background: rgba(255, 94, 0, .22); color: inherit; border-radius: 3px; padding: 0 2px; }
 .radar-export { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-bottom: var(--space-4); }
+
+/* Radar: "Over time" and "Sources and currency" */
+.radar-insight { display: grid; gap: var(--space-3, .75rem); margin-bottom: var(--space-6, 1.5rem); padding: var(--space-4, 1rem); border: 1px solid var(--border, currentColor); border-radius: 12px; }
+.radar-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: var(--space-3, .75rem); }
+.radar-kpis p { display: grid; gap: 2px; margin: 0; }
+.radar-kpis b { font-size: 1.6rem; line-height: 1.1; font-weight: 600; }
+.radar-kpis span { font-size: .8rem; color: var(--muted-foreground, inherit); opacity: .8; }
+.radar-bars { display: flex; align-items: flex-end; gap: 10px; height: 110px; padding-top: 6px; }
+.radar-bar { flex: 0 1 56px; min-width: 28px; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 4px; }
+.radar-bar-stack { width: 100%; min-height: 6px; display: flex; flex-direction: column; border-radius: 4px; overflow: hidden; }
+.radar-bar-stack i { display: block; min-height: 3px; }
+.radar-bar-stack .is-open { background: #c2410c; }
+.radar-bar-stack .is-resolved { background: #15803d; }
+.radar-bar-stack .is-dismissed { background: #94a3b8; }
+.radar-bar > span { font-size: .68rem; opacity: .75; white-space: nowrap; }
+.radar-register { display: grid; font-size: .9rem; }
+.radar-register-row { display: grid; grid-template-columns: minmax(0, 2.2fr) .6fr 1fr 1.6fr; gap: var(--space-3, .75rem); padding: 8px 0; border-top: 1px solid var(--border, currentColor); align-items: baseline; }
+.radar-register-row:first-child { border-top: 0; }
+.radar-register-head { font-size: .72rem; text-transform: uppercase; letter-spacing: .04em; opacity: .7; }
+.radar-register .site-link { text-align: left; background: none; border: 0; padding: 0; cursor: pointer; }
+.radar-stale { color: #c2410c; font-weight: 600; }
+@media (max-width: 640px) { .radar-register-row { grid-template-columns: 1fr 1fr; } }
+
+.radar-insight-sum { cursor: pointer; list-style: revert; }
+.radar-insight-sum h2 { display: inline; }
+.radar-insight details > :not(summary) { margin-top: var(--space-3, .75rem); }

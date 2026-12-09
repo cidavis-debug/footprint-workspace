@@ -15,7 +15,7 @@ const typeLabel = (t: string) => t === 'link' ? 'Link' : t === 'text' ? 'Saved t
 const metaOf = (m: unknown) => (m && typeof m === 'object' ? m as Record<string, unknown> : {})
 
 /** Full extracted text of one source, split by page/slide/sheet, with find-in-text. */
-export function SourcePreview({ sourceId, onClose }: { sourceId: string | null; onClose: () => void }) {
+export function SourcePreview({ sourceId, highlight, onClose }: { sourceId: string | null; highlight?: string | null; onClose: () => void }) {
   const [row, setRow] = useState<Row | null>(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
@@ -47,6 +47,12 @@ export function SourcePreview({ sourceId, onClose }: { sourceId: string | null; 
 
   const text = row?.content_text || row?.content_snippet || ''
   const sections = useMemo(() => splitSections(text), [text])
+  // Opened from a citation: start with the cited passage found and highlighted (only if it is actually in the text).
+  useEffect(() => {
+    if (!highlight || !row) return
+    const phrase = highlight.replace(/\s+/g, ' ').trim().slice(0, 160)
+    if (countMatches(splitSections(row.content_text || row.content_snippet || ''), phrase) > 0) setQuery(phrase)
+  }, [row, highlight])
   const total = useMemo(() => countMatches(sections, query), [sections, query])
 
   useEffect(() => { setActive(0) }, [query])

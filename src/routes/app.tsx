@@ -95,6 +95,7 @@ function Workspace() {
   const fetchLinkFn = useServerFn(fetchLinkContent)
   const [fetchingLink, setFetchingLink] = useState<string | null>(null)
   const [previewId, setPreviewId] = useState<string | null>(null)
+  const [previewHighlight, setPreviewHighlight] = useState<string | null>(null)
   // Links saved elsewhere (e.g. the browser extension) arrive as 'indexing' with no text; read them one at a time as soon as they show up.
   const autoFetched = useRef(new Set<string>())
   const linkQueue = useRef<Promise<unknown>>(Promise.resolve())
@@ -131,7 +132,7 @@ function Workspace() {
   const lastTurn = useRef<HTMLElement>(null)
   useEffect(() => { if (!loading) entryReady() }, [loading])
   useEffect(() => { if (thread.length) lastTurn.current?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' }) }, [thread.length])
-  useEffect(() => { setThread([]); setEvidence(null); setConversationId(null); setConversations([]); setTextResults(null); setPreviewId(null) }, [activeWorkspace])
+  useEffect(() => { setThread([]); setEvidence(null); setConversationId(null); setConversations([]); setTextResults(null); setPreviewId(null); setPreviewHighlight(null) }, [activeWorkspace])
   useEffect(() => {
     if (!accessReady || !canEdit) return
     for (const s of sources) {
@@ -521,7 +522,7 @@ ${r.text}`), aiRead: true }
                 <div className="ax-menu-wrap">
                   <button type="button" className="ax-iconbtn ax-menu-trigger" aria-label={`Actions for ${src.title}`} aria-haspopup="menu" aria-expanded={menu === src.id} onClick={() => setMenu(m => m === src.id ? null : src.id)}><Ellipsis size={16} aria-hidden="true" /></button>
                   {menu === src.id && <div className="ax-menu ax-menu-right" role="menu">
-                    <button type="button" role="menuitem" onClick={() => { setMenu(null); setPreviewId(src.id) }}><Eye size={15} aria-hidden="true" /> Preview text</button>
+                    <button type="button" role="menuitem" onClick={() => { setMenu(null); setPreviewHighlight(null); setPreviewId(src.id) }}><Eye size={15} aria-hidden="true" /> Preview text</button>
                     {canEdit && isLink(src.source_type) && <button type="button" role="menuitem" disabled={fetchingLink === src.id} onClick={() => { setMenu(null); setExpanded(src.id); void loadLink(src.id) }}><RotateCw size={15} aria-hidden="true" /> Re-fetch page</button>}
                     {canEdit && <><button type="button" role="menuitem" disabled={src.status !== 'ready' || analyzing === src.id} onClick={() => { setMenu(null); setExpanded(src.id); void analyze(src.id) }}><RotateCw size={15} aria-hidden="true" /> {src.engineering_analysis_status === 'complete' ? 'Reanalyze' : 'Analyze'}</button>
                     <button type="button" role="menuitem" className="ax-danger" onClick={() => { setMenu(null); void removeSource(src) }}><Trash2 size={15} aria-hidden="true" /> Remove</button></>}
@@ -529,7 +530,7 @@ ${r.text}`), aiRead: true }
                 </div>
               </div>
               {open && <div className="ax-src-detail">
-                <button type="button" className="ax-linkbtn" onClick={() => setPreviewId(src.id)}><Eye size={13} aria-hidden="true" /> Preview text</button>
+                <button type="button" className="ax-linkbtn" onClick={() => { setPreviewHighlight(null); setPreviewId(src.id) }}><Eye size={13} aria-hidden="true" /> Preview text</button>
                 <p className="lp-mono ax-src-meta">{isLink(src.source_type) ? 'Link' : 'File'} · {ind.label}</p>
                 {src.status === 'ready'
                   ? <SourceEngineering readOnly={!canEdit} sourceId={src.id} status={src.engineering_analysis_status} summary={src.engineering_summary} busy={analyzing === src.id} onReanalyze={() => void analyze(src.id)} defaultOpen />
@@ -616,9 +617,9 @@ ${r.text}`), aiRead: true }
       </div>
     </main>
     <input ref={fileInput} type="file" hidden accept={ACCEPT_ATTR} multiple onChange={e => { const fs = Array.from(e.target.files ?? []); e.target.value = ''; if (fs.length) void uploadFiles(fs) }} />
-    <SourcePreview sourceId={previewId} onClose={() => setPreviewId(null)} />
+    <SourcePreview sourceId={previewId} highlight={previewHighlight} onClose={() => { setPreviewId(null); setPreviewHighlight(null) }} />
     {shareOpen && myRole && <ShareDialog workspaceId={activeWorkspace} workspaceName={workspaces.find(w => w.id === activeWorkspace)?.name ?? 'Workspace'} userId={user.id} role={myRole} onClose={closeShare} onLeft={() => window.location.assign('/app')} />}
-    <SourceEvidenceDrawer source={evidence?.source ?? null} claims={evidence?.claims ?? []} quote={evidence?.quote} location={evidence?.location ?? null} passage={evidence?.passage ?? null} onClose={() => setEvidence(null)} />
+    <SourceEvidenceDrawer source={evidence?.source ?? null} claims={evidence?.claims ?? []} quote={evidence?.quote} location={evidence?.location ?? null} passage={evidence?.passage ?? null} onViewFull={(id, h) => { setEvidence(null); setPreviewHighlight(h); setPreviewId(id) }} onClose={() => setEvidence(null)} />
   </AppShell>
 }
 
