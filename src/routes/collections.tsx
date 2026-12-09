@@ -53,7 +53,7 @@ function Collections() {
           <p className="lp-mono lp-eyebrow">Superfolders · connected knowledge</p>
           <SplitHeading className="lp-mega" lines={[{ t: 'Every source.' }, { t: 'One shared home.', accent: true }]} />
         </div>
-        <Reveal dir="slide-r" delay={400} className="lp-lit lp-glass-light"><p className="lp-lead">Workspaces keep programs apart. Sub-workspaces break them into parts. Superfolders keep a workspace current from folders on your computer. Try the structure below.</p></Reveal>
+        <Reveal dir="slide-r" delay={400} className="lp-lit lp-glass-light"><p className="lp-lead">Workspaces keep programs apart. Sub-workspaces break them into parts. Superfolders bring files from folders on your computer into a workspace (desktop app, early build). Try the structure below.</p></Reveal>
       </div>
     </Stage>
 
@@ -103,7 +103,7 @@ function Collections() {
       <Rail className="arc-rail-wide" />
       <div className="lp-col-end-inner">
         <Emerge from="left"><h2 className="lp-h2">Simple structure. <span>Shared context.</span></h2></Emerge>
-        <Reveal dir="none"><p className="lp-body">Add a folder once in the desktop app and it keeps the program’s sources current, so you spend less time hunting and more time building. <Link to="/how-it-works" className="lp-textlink lp-textlink-ink">Follow the full workflow <ArrowUpRight size={15} aria-hidden="true" /></Link></p></Reveal>
+        <Reveal dir="none"><p className="lp-body">Add a folder in the desktop app (early build) and it uploads new and changed files, so you spend less time hunting and more time building. <Link to="/how-it-works" className="lp-textlink lp-textlink-ink">Follow the full workflow <ArrowUpRight size={15} aria-hidden="true" /></Link></p></Reveal>
       </div>
       </div>
     </section>

@@ -78,7 +78,7 @@ function Ingest() {
       <div className="lp-ingest-top">
         <Reveal dir="none" className="lp-ingest-title">
           <p className="lp-mono lp-eyebrow">02 — Superfolders</p>
-          <h2 className="lp-h2" id="lp-ingest-h">Connect it all, <span>keep it in sync.</span></h2>
+          <h2 className="lp-h2" id="lp-ingest-h">Connect it all, <span>keep it organized.</span></h2>
           <p className="lp-body">Upload files and add links to a workspace, or let an early build of our Windows desktop app watch folders for you.</p>
         </Reveal>
         <Reveal dir="none" className="lp-lit lp-glass lp-spec">
@@ -94,7 +94,7 @@ function Ingest() {
       <div className="lp-steel lp-steel-dark lp-columns">
         <Reveal dir="none"><b>Workspaces</b><p>One home per program for its sources, questions and alerts. Invite teammates to a workspace as editors or viewers.</p></Reveal>
         <Reveal dir="none"><b>Sub-workspaces</b><p>Break a program into subsystems, several levels deep, each with its own files, questions and alerts.</p></Reveal>
-        <Reveal dir="none"><b>Superfolders</b><p>Choose folders on your computer. The desktop app uploads new and changed files, so the workspace stays current.</p></Reveal>
+        <Reveal dir="none"><b>Superfolders</b><p>Choose folders on your computer. The desktop app (early build) uploads new and changed files for you.</p></Reveal>
       </div>
     </div>
   </Stage>

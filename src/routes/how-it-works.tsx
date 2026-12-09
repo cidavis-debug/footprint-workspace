@@ -26,12 +26,12 @@ const steps: Step[] = [
       <div><dt>Files</dt><dd>PDF, Word, Excel, PowerPoint, text</dd></div>
       <div><dt>Folders</dt><dd>Local, or synced OneDrive, Drive, SharePoint</dd></div>
       <div><dt>Planned</dt><dd>Jira, Confluence, Slack, Teams, PLM</dd></div>
-      <div><dt>Kept current</dt><dd>Watched folders sync on their own</dd></div>
+      <div><dt>Desktop app</dt><dd>Early build: uploads new and changed files</dd></div>
     </dl> },
   { id: 'organize', n: '03', title: 'One view across sources', dir: 'none',
     lead: 'Every workspace brings its sources together, with each source’s type, owner and revision visible at a glance, so questions start from the right material.',
     body: <ul className="lp-rows" aria-label="Example collection">
-      <li><FileText size={16} aria-hidden="true" /><b>Interface drawing.pdf</b><span className="lp-mono">Drive folder · synced</span></li>
+      <li><FileText size={16} aria-hidden="true" /><b>Interface drawing.pdf</b><span className="lp-mono">Synced folder · desktop app (early build)</span></li>
       <li><FileText size={16} aria-hidden="true" /><b>Requirements</b><span className="lp-mono">Jira · planned</span></li>
       <li><FileText size={16} aria-hidden="true" /><b>Test notes</b><span className="lp-mono">Slack · planned</span></li>
       <li><Link2 size={16} aria-hidden="true" /><b>Supplier datasheet</b><span className="lp-mono">PLM · planned</span></li>
@@ -98,7 +98,7 @@ function HowItWorks() {
       <div className="lp-inner lp-hiw-hero-inner">
         <p className="lp-mono lp-eyebrow">How it works · five steps</p>
         <SplitHeading className="lp-mega" lines={[{ t: 'From scattered sources' }, { t: 'to one source of truth.', accent: true }]} />
-        <Reveal dir="none" delay={500} className="lp-lit lp-glass lp-hiw-sub"><p className="lp-lead">Set it up once and Footprint does the rest: from your first superfolder to a resolved conflict, with fewer roadblocks along the way.</p></Reveal>
+        <Reveal dir="none" delay={500} className="lp-lit lp-glass lp-hiw-sub"><p className="lp-lead">Set up a workspace, add your files, and Footprint flags where they disagree: from your first upload to a resolved conflict.</p></Reveal>
       </div>
     </Stage>
     <section className="lp-journey-wrap" aria-label="The Footprint AI workflow"><div className="lp-inner"><Journey /></div></section>
@@ -108,7 +108,7 @@ function HowItWorks() {
         <p className="lp-mono lp-eyebrow">A note on control</p>
         <h2 id="lp-honest-h" className="lp-sr">Your tools stay yours</h2>
         <WordReveal className="lp-statement lp-statement-dark" text="Your tools stay yours. Footprint works alongside the systems of record you already use, and never rewrites your documents." />
-        <Emerge from="left" delay={150}><p className="lp-body">Footprint complements PLM and PDM, and there is nothing new to learn. <Link to="/security" className="lp-textlink">Read the data boundaries <ArrowUpRight size={15} aria-hidden="true" /></Link></p></Emerge>
+        <Emerge from="left" delay={150}><p className="lp-body">Footprint complements PLM and PDM instead of replacing them. <Link to="/security" className="lp-textlink">Read the data boundaries <ArrowUpRight size={15} aria-hidden="true" /></Link></p></Emerge>
       </div>
     </Stage>
   </MarketingPage>

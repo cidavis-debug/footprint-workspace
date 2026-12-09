@@ -251,6 +251,12 @@
   .lp-measure { padding-bottom: 28px; }
   .lp-slate .lp-dark-bg::after { background-size: 420px auto; }
 }
+@media (max-width: 480px) {
+  .lp-header-bar > * { min-width: 0; }
+  .lp-brand { white-space: nowrap; font-size: 20px; }
+  .lp-header-actions { gap: 8px; }
+  .lp-header-actions .lp-btn-primary { display: none; }
+}
 @media (prefers-reduced-motion: reduce) {
   .lp-hero { height: 100vh; } .lp-scrollcue { display: none; }
   .lp *, .lp *::before, .lp *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; }
