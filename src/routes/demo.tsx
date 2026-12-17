@@ -5,7 +5,7 @@ import { SiteLayout } from '@/components/site-layout'
 import { pageHead } from '@/components/page-head'
 import { LoaderCard, LoaderScreen, SteelBar } from '@/components/app/loader'
 import { supabase } from '@/integrations/supabase/client'
-import { DemoSignInError, startDemo, type DemoProgress } from '@/lib/demo-start'
+import { startDemo, type DemoProgress } from '@/lib/demo-start'
 
 export const Route = createFileRoute('/demo')({
   ssr: false,
@@ -17,7 +17,6 @@ type View =
   | { kind: 'checking' }
   | { kind: 'confirm'; email: string }
   | { kind: 'seeding'; progress: DemoProgress }
-  | { kind: 'error'; signIn: boolean; message: string }
 
 function Demo() {
   const navigate = useNavigate()
@@ -32,7 +31,9 @@ function Demo() {
       const { workspaceId } = await startDemo(progress => setView({ kind: 'seeding', progress }))
       await navigate({ to: '/app', search: { workspace: workspaceId, sources: true }, replace: true })
     } catch (e) {
-      setView({ kind: 'error', signIn: e instanceof DemoSignInError, message: e instanceof Error ? e.message : 'Something went wrong.' })
+      // The backend could not be reached or set up after retries: show the built-in preview instead of an error.
+      console.warn('[demo] live demo unavailable, showing the built-in preview', e)
+      await navigate({ to: '/demo-preview', replace: true })
     } finally { running.current = false }
   }, [navigate])
 
@@ -44,7 +45,7 @@ function Demo() {
       const user = data.session?.user
       if (user && !user.is_anonymous) setView({ kind: 'confirm', email: user.email ?? 'your account' })
       else void run()
-    }).catch(() => setView({ kind: 'error', signIn: true, message: 'Could not check your session.' }))
+    }).catch(() => void run())
   }, [run])
 
   if (view.kind === 'checking' || view.kind === 'seeding') return <LoaderScreen>
@@ -64,15 +65,6 @@ function Demo() {
       <div className="flex flex-wrap gap-3 mt-6">
         <Button variant="primary" onClick={() => { setView({ kind: 'checking' }); void run() }}>Sign out and start demo</Button>
         <Link to="/app" className="site-link">Back to my workspace</Link>
-      </div>
-    </>}
-    {view.kind === 'error' && <>
-      <h1>The demo could not start.</h1>
-      <p role="alert">{view.signIn ? 'Guest access is not available right now. Try again, or log in and add your own files.' : 'The sample project did not finish loading. Try again, or log in and add your own files.'}</p>
-      <details className="text-muted-foreground"><summary>Technical details</summary><p>{view.message}</p></details>
-      <div className="flex flex-wrap gap-3 mt-6">
-        <Button variant="primary" onClick={() => { setView({ kind: 'checking' }); void run() }}>Try again</Button>
-        <Link to="/login" className="site-link">Log in or sign up</Link>
       </div>
     </>}
   </section></main></SiteLayout>

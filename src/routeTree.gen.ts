@@ -14,6 +14,7 @@ import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/
 import { Route as AppRouteImport } from './routes/app'
 import { Route as CollectionsRouteImport } from './routes/collections'
 import { Route as DemoRouteImport } from './routes/demo'
+import { Route as DemoPreviewRouteImport } from './routes/demo-preview'
 import { Route as HowItWorksRouteImport } from './routes/how-it-works'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as PricingRouteImport } from './routes/pricing'
@@ -43,6 +44,11 @@ const CollectionsRoute = CollectionsRouteImport.update({
 const DemoRoute = DemoRouteImport.update({
   id: '/demo',
   path: '/demo',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DemoPreviewRoute = DemoPreviewRouteImport.update({
+  id: '/demo-preview',
+  path: '/demo-preview',
   getParentRoute: () => rootRouteImport,
 } as any)
 const HowItWorksRoute = HowItWorksRouteImport.update({
@@ -81,6 +87,7 @@ export interface FileRoutesByFullPath {
   '/app': typeof AppRoute
   '/collections': typeof CollectionsRoute
   '/demo': typeof DemoRoute
+  '/demo-preview': typeof DemoPreviewRoute
   '/how-it-works': typeof HowItWorksRoute
   '/login': typeof LoginRoute
   '/pricing': typeof PricingRoute
@@ -93,6 +100,7 @@ export interface FileRoutesByTo {
   '/app': typeof AppRoute
   '/collections': typeof CollectionsRoute
   '/demo': typeof DemoRoute
+  '/demo-preview': typeof DemoPreviewRoute
   '/how-it-works': typeof HowItWorksRoute
   '/login': typeof LoginRoute
   '/pricing': typeof PricingRoute
@@ -107,6 +115,7 @@ export interface FileRoutesById {
   '/app': typeof AppRoute
   '/collections': typeof CollectionsRoute
   '/demo': typeof DemoRoute
+  '/demo-preview': typeof DemoPreviewRoute
   '/how-it-works': typeof HowItWorksRoute
   '/login': typeof LoginRoute
   '/pricing': typeof PricingRoute
@@ -121,6 +130,7 @@ export interface FileRouteTypes {
     | '/app'
     | '/collections'
     | '/demo'
+    | '/demo-preview'
     | '/how-it-works'
     | '/login'
     | '/pricing'
@@ -133,6 +143,7 @@ export interface FileRouteTypes {
     | '/app'
     | '/collections'
     | '/demo'
+    | '/demo-preview'
     | '/how-it-works'
     | '/login'
     | '/pricing'
@@ -146,6 +157,7 @@ export interface FileRouteTypes {
     | '/app'
     | '/collections'
     | '/demo'
+    | '/demo-preview'
     | '/how-it-works'
     | '/login'
     | '/pricing'
@@ -160,6 +172,7 @@ export interface RootRouteChildren {
   AppRoute: typeof AppRoute
   CollectionsRoute: typeof CollectionsRoute
   DemoRoute: typeof DemoRoute
+  DemoPreviewRoute: typeof DemoPreviewRoute
   HowItWorksRoute: typeof HowItWorksRoute
   LoginRoute: typeof LoginRoute
   PricingRoute: typeof PricingRoute
@@ -202,6 +215,13 @@ declare module '@tanstack/react-router' {
       path: '/demo'
       fullPath: '/demo'
       preLoaderRoute: typeof DemoRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/demo-preview': {
+      id: '/demo-preview'
+      path: '/demo-preview'
+      fullPath: '/demo-preview'
+      preLoaderRoute: typeof DemoPreviewRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/how-it-works': {
@@ -266,6 +286,7 @@ const rootRouteChildren: RootRouteChildren = {
   AppRoute: AppRoute,
   CollectionsRoute: CollectionsRoute,
   DemoRoute: DemoRoute,
+  DemoPreviewRoute: DemoPreviewRoute,
   HowItWorksRoute: HowItWorksRoute,
   LoginRoute: LoginRoute,
   PricingRoute: PricingRoute,

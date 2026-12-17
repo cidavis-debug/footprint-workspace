@@ -10,6 +10,8 @@ import { extractText } from '@/lib/extract-text'
 import { sha256Hex } from '@/lib/upload-dedupe'
 import { DEMO_ALERTS, DEMO_BASE_URL, DEMO_BRANCHES, DEMO_SOURCES, DEMO_WORKSPACE_NAME, type DemoBranch, type DemoSource } from '@/lib/demo-seed'
 import { beginDemo, clearDemo } from '@/lib/demo-state'
+import { retryResult, withRetry } from '@/lib/resilient'
+import type { TablesInsert } from '@/integrations/supabase/types'
 
 export class DemoSignInError extends Error {}
 export type DemoProgress = { done: number; total: number; label: string }
@@ -22,7 +24,7 @@ const MIME: Record<string, string> = {
 }
 
 export async function fetchDemoFile(url: string): Promise<File> {
-  const res = await fetch(url)
+  const res = await withRetry(() => fetch(url))
   // A missing static file can come back as the app's HTML page with status 200.
   if (!res.ok || res.headers.get('content-type')?.includes('text/html')) throw new Error(`Could not load demo file ${url}`)
   const name = url.split('/').pop() ?? 'file'
@@ -59,7 +61,7 @@ const countFiles = (branches: DemoBranch[]): number => branches.reduce((n, b) =>
 type Prepared = { source: DemoSource; file: File; text: string; contentHash: string | null; analyzedHash: string | null }
 
 async function createWorkspace(userId: string, name: string, parentId: string | null) {
-  const { data: workspace, error } = await supabase.from('workspaces').insert({ owner_id: userId, name, parent_id: parentId }).select('id').single()
+  const { data: workspace, error } = await retryResult(() => supabase.from('workspaces').insert({ owner_id: userId, name, parent_id: parentId }).select('id').single())
   if (error || !workspace) throw new Error(error?.message ?? 'Could not create the demo workspace.')
   const { data: collections } = await supabase.from('collections').select('id').eq('workspace_id', workspace.id).order('created_at')
   return { workspaceId: workspace.id, collectionId: collections?.[0]?.id ?? null }
@@ -68,14 +70,14 @@ async function createWorkspace(userId: string, name: string, parentId: string | 
 /** Uploads one prepared file into a workspace and returns its claim rows (not yet inserted). */
 async function addSource({ workspaceId, collectionId }: { workspaceId: string; collectionId: string | null }, { source, file, text, contentHash, analyzedHash }: Prepared) {
   const path = `${workspaceId}/${crypto.randomUUID()}-${file.name.replace(/[^\w.-]+/g, '_')}`
-  const { error: upError } = await supabase.storage.from('sources').upload(path, file, { contentType: file.type || undefined })
+  const { error: upError } = await retryResult(() => supabase.storage.from('sources').upload(path, file, { contentType: file.type || undefined, upsert: true }))
   if (upError) throw new Error(upError.message)
-  const { data: row, error } = await supabase.from('sources').insert({
+  const { data: row, error } = await retryResult(() => supabase.from('sources').insert({
     workspace_id: workspaceId, collection_id: collectionId, title: file.name, source_type: 'file', file_path: path, status: 'ready',
     content_snippet: text.slice(0, 2000), content_text: text,
     engineering_analysis_status: 'complete', engineering_summary: source.summary,
     metadata: { size: file.size, mime: file.type, ...(contentHash ? { content_hash: contentHash } : {}), version: 1, ...(analyzedHash ? { analyzed_hash: analyzedHash } : {}), analysis_version: 1 },
-  }).select('id').single()
+  }).select('id').single())
   if (error || !row) throw new Error(error?.message ?? `Could not save ${file.name}.`)
   return source.claims.map(({ key, ...claim }) => ({ key, row: { ...claim, id: crypto.randomUUID(), workspace_id: workspaceId, source_id: row.id } }))
 }
@@ -100,14 +102,14 @@ export async function startDemo(onProgress: (p: DemoProgress) => void): Promise<
   if (current.session) await supabase.auth.signOut({ scope: 'local' })
   clearDemo()
 
-  const { data: auth, error: authError } = await supabase.auth.signInAnonymously()
+  const { data: auth, error: authError } = await retryResult(() => supabase.auth.signInAnonymously(), { tries: 5, baseMs: 600 }).catch(e => ({ data: { user: null, session: null }, error: e instanceof Error ? e : new Error(String(e)) }))
   if (authError || !auth.user) throw new DemoSignInError(authError?.message ?? 'Anonymous sign-in failed.')
   const userId = auth.user.id
 
   const main = await createWorkspace(userId, DEMO_WORKSPACE_NAME, null)
   const prepared = new Map<string, Prepared>()
   const claimIds = new Map<string, string>()
-  const claimRows = []
+  const claimRows: TablesInsert<'engineering_claims'>[] = []
   for (const source of DEMO_SOURCES) {
     step(`Reading ${source.file}`)
     const file = await fetchDemoFile(`${DEMO_BASE_URL}${source.file}`)
@@ -138,11 +140,12 @@ export async function startDemo(onProgress: (p: DemoProgress) => void): Promise<
   await addBranches(DEMO_BRANCHES, main.workspaceId)
 
   onProgress({ done: total, total, label: 'Loading the prepared claims and alerts…' })
-  const { error: claimError } = await supabase.from('engineering_claims').insert(claimRows)
+  const { error: claimError } = await retryResult(() => supabase.from('engineering_claims').insert(claimRows))
   if (claimError) throw new Error(claimError.message)
-  const { error: alertError } = await supabase.from('engineering_alerts').insert(DEMO_ALERTS.map(({ new_claim, related_claim, ...alert }) => ({
+  const alertRows = DEMO_ALERTS.map(({ new_claim, related_claim, ...alert }) => ({
     ...alert, workspace_id: main.workspaceId, new_claim_id: claimIds.get(new_claim)!, related_claim_id: related_claim ? claimIds.get(related_claim)! : null,
-  })))
+  }))
+  const { error: alertError } = await retryResult(() => supabase.from('engineering_alerts').insert(alertRows))
   if (alertError) throw new Error(alertError.message)
 
   openTree(parents)

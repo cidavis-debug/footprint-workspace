@@ -161,12 +161,18 @@ describe('/demo route', () => {
     expect(h.auth.signInAnonymously).toHaveBeenCalledTimes(1)
   })
 
-  it('starts straight away for a visitor and shows a friendly fallback when guest access is off', async () => {
+  it('starts straight away for a visitor and opens the built-in preview, not an error, when guest access is off', async () => {
     h.auth.signInAnonymously.mockResolvedValue({ data: { user: null }, error: { message: 'Anonymous sign-ins are disabled' } })
     render(<Demo />)
-    expect(await screen.findByRole('alert')).toHaveTextContent('Guest access is not available')
-    expect(screen.getByRole('link', { name: 'Log in or sign up' })).toHaveAttribute('href', '/login')
-    expect(h.navigate).not.toHaveBeenCalled()
+    await waitFor(() => expect(h.navigate).toHaveBeenCalledWith({ to: '/demo-preview', replace: true }))
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it('retries a dropped connection and still starts the live demo', async () => {
+    h.auth.signInAnonymously.mockRejectedValueOnce(new TypeError('Failed to fetch'))
+    render(<Demo />)
+    await waitFor(() => expect(h.navigate).toHaveBeenCalledWith(expect.objectContaining({ to: '/app' })), { timeout: 8000 })
+    expect(h.auth.signInAnonymously).toHaveBeenCalledTimes(2)
   })
 })
 
