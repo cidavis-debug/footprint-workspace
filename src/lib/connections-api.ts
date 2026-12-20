@@ -41,7 +41,7 @@ export function supabaseConnections(workspaceId: string): ConnectionsApi {
       const { access_token } = await invoke<{ access_token: string }>('connection-token', { connection_id: connectionId })
       const picked = await pickDriveFolders(access_token)
       if (!picked.length) return 0
-      const { error } = await db.from('connection_sources').upsert(picked.map(p => ({ connection_id: connectionId, ref: p.id, name: p.name, kind: '' })), { onConflict: 'connection_id,ref,kind' })
+      const { error } = await db.from('connection_sources').upsert(picked.map(p => ({ connection_id: connectionId, ref: p.id, name: p.name, kind: p.isFolder ? '' : 'file' })), { onConflict: 'connection_id,ref,kind' })
       if (error) throw new Error(error.message)
       return picked.length
     },

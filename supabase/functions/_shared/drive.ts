@@ -10,7 +10,20 @@ const EXPORT: Record<string, [string, string]> = {
 };
 const FIELDS = "id,name,mimeType,modifiedTime,md5Checksum,webViewLink,permissions(type,emailAddress,domain)";
 
-export async function list(token: string, src: { ref: string }): Promise<Listing> {
+const remote = (x: any, base: string): Remote | null => {
+  let name: string = x.name; const ex = EXPORT[x.mimeType];
+  if (ex && !name.toLowerCase().endsWith(ex[1])) name += ex[1];
+  if (!supported(name)) return null;
+  return { id: x.id, name, path: base, url: x.webViewLink ?? "", version: x.md5Checksum ?? x.modifiedTime, mime: x.mimeType,
+    readers: (x.permissions ?? []).map((p: any) => p.emailAddress ?? p.domain ?? p.type) };
+};
+
+export async function list(token: string, src: { ref: string; kind?: string }): Promise<Listing> {
+  if (src.kind === "file") { // one picked file rather than a folder
+    const x = await json(token, `${API}/files/${src.ref}?${new URLSearchParams({ fields: FIELDS, supportsAllDrives: "true" })}`);
+    const r = remote(x, "");
+    return { files: r ? [r] : [], full: true };
+  }
   const out: Remote[] = [], stack: [string, string][] = [[src.ref, ""]];
   while (stack.length) {
     const [fid, base] = stack.pop()!;
@@ -21,11 +34,8 @@ export async function list(token: string, src: { ref: string }): Promise<Listing
       const d = await json(token, `${API}/files?${q}`);
       for (const x of d.files) {
         if (x.mimeType === "application/vnd.google-apps.folder") { stack.push([x.id, `${base}/${x.name}`.replace(/^\//, "")]); continue; }
-        let name: string = x.name; const ex = EXPORT[x.mimeType];
-        if (ex && !name.toLowerCase().endsWith(ex[1])) name += ex[1];
-        if (!supported(name)) continue;
-        out.push({ id: x.id, name, path: base, url: x.webViewLink ?? "", version: x.md5Checksum ?? x.modifiedTime, mime: x.mimeType,
-          readers: (x.permissions ?? []).map((p: any) => p.emailAddress ?? p.domain ?? p.type) });
+        const r = remote(x, base);
+        if (r) out.push(r);
       }
       page = d.nextPageToken ?? "";
     } while (page);

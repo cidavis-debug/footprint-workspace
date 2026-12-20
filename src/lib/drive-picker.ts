@@ -1,4 +1,4 @@
-/** Google Drive folder picker (drive.file scope: Footprint only sees what the user picks). */
+/** Google Drive picker for files and folders (drive.file scope: Footprint only sees what the user picks). */
 type G = { picker: any } // eslint-disable-line @typescript-eslint/no-explicit-any
 let loading: Promise<G> | null = null
 
@@ -13,16 +13,18 @@ function loadPicker(): Promise<G> {
   return loading
 }
 
-export async function pickDriveFolders(accessToken: string): Promise<{ id: string; name: string }[]> {
+export type DrivePick = { id: string; name: string; isFolder: boolean }
+
+export async function pickDriveFolders(accessToken: string): Promise<DrivePick[]> {
   const key = (import.meta.env['VITE_GOOGLE_API_KEY'] as string | undefined) ?? 'AIzaSyCCkAWxf_wasSidAa9v-fVr2i8Z2RuD9Bo' // public browser key, restricted to the Picker API
   const appId = (import.meta.env['VITE_GOOGLE_APP_ID'] as string | undefined) ?? '287902525256'
   if (!key || !appId) throw new Error('Google Drive is not set up for this site yet.')
   const g = await loadPicker()
   return new Promise(resolve => {
-    const view = new g.picker.DocsView(g.picker.ViewId.FOLDERS).setSelectFolderEnabled(true).setIncludeFolders(true)
+    const view = new g.picker.DocsView(g.picker.ViewId.DOCS).setSelectFolderEnabled(true).setIncludeFolders(true) // files and folders
     new g.picker.PickerBuilder().addView(view).setOAuthToken(accessToken).setDeveloperKey(key).setAppId(appId).enableFeature(g.picker.Feature.MULTISELECT_ENABLED)
-      .setCallback((r: { action: string; docs?: { id: string; name: string }[] }) => {
-        if (r.action === 'picked') resolve((r.docs ?? []).map(d => ({ id: d.id, name: d.name })))
+      .setCallback((r: { action: string; docs?: { id: string; name: string; mimeType?: string }[] }) => {
+        if (r.action === 'picked') resolve((r.docs ?? []).map(d => ({ id: d.id, name: d.name, isFolder: d.mimeType === 'application/vnd.google-apps.folder' })))
         else if (r.action === 'cancel') resolve([])
       }).build().setVisible(true)
   })
