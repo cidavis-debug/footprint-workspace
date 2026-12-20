@@ -648,3 +648,12 @@ button.ax-ws-chev:hover { background: rgba(18, 21, 27, .07); color: var(--ink); 
 .at-reopen:hover:not(:disabled) { border-color: var(--orange); color: var(--orange); background: #fff1e6; }
 .at-x { background: none; border: 0; color: var(--orange); font: inherit; cursor: pointer; margin-left: 8px; }
 .at-askbar { transition: box-shadow .2s, border-color .2s; } .at-askbar:focus-within, .at-askbar:hover { border-color: var(--orange); box-shadow: 0 10px 30px rgba(255, 94, 0, .18); }
+
+/* ===== Header, spacing and centering ===== */
+.at-bar { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; justify-content: space-between; margin: 4px 0 14px; }
+.at-bar .at-tabs { margin: 0; } .at-bar .at-filters { margin: 0; }
+.ax[data-mode="radar"] .radar-shell { max-width: 1180px; margin-inline: 0; padding-inline: 0; }
+.ax[data-mode="radar"] .radar-main { padding-block: 6px 0; }
+@media (min-width: 1280px) {
+  .ax-modes { transform: translateX(calc((var(--cl, 0px) - var(--cr, 0px)) / 2)); transition: transform .5s cubic-bezier(.3, .8, .2, 1); }
+}

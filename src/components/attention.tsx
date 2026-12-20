@@ -71,20 +71,22 @@ export function AttentionView({ data, canEdit, busy, onDecide, onReopen, onOpenS
   const handled = handledForYou(data.changes, data.sources)
   const done = data.alerts.filter(a => a.status === 'resolved' || a.status === 'dismissed').sort((a, b) => b.created_at.localeCompare(a.created_at))
   return <>
-    <div className="at-tabs" role="tablist" aria-label="Show">
+    <div className="at-bar">
+      <div className="at-tabs" role="tablist" aria-label="Show">
       <button type="button" role="tab" aria-selected={tab === 'todo'} onClick={() => setTab('todo')}>To decide <b>{decisions.length}</b></button>
       <button type="button" role="tab" aria-selected={tab === 'done'} onClick={() => setTab('done')}>Resolved <b>{done.length}</b></button>
     </div>
-    {tab === 'todo' && <>
-      <p className="at-headline" role="status">{decisions.length === 0 ? <><CheckCircle2 size={20} aria-hidden="true" /> You’re all caught up. Nothing needs a decision.</> : `${decisions.length} ${decisions.length === 1 ? 'conflict needs' : 'conflicts need'} a decision${counts['high'] ? `, ${counts['high']} high risk` : ''}.`}</p>
-      {since?.any && <p className="at-since">Since you were last here: {[since.filesChanged && `${since.filesChanged} file${since.filesChanged === 1 ? '' : 's'} changed`, since.linked && `${since.linked} linked to an earlier version`, since.newConflicts && `${since.newConflicts} new conflict${since.newConflicts === 1 ? '' : 's'}`, since.cleared && `${since.cleared} cleared`].filter(Boolean).join(', ')}.</p>}
-      {handled.length > 0 && <section className="at-handled" aria-label="Handled for you"><h2>Handled for you</h2>
-        <ul>{handled.map(({ change: c, undoable }) => <li key={c.id}><span><b>{c.source_title}</b> now replaces {c.diff.replaces}<i> · {when(c.created_at)} · {diffSummary(c.diff)}{c.diff.alerts_cleared.length ? `; ${c.diff.alerts_cleared.length} conflict${c.diff.alerts_cleared.length === 1 ? '' : 's'} cleared` : ''}</i></span>{canEdit && undoable && c.source_id && <button type="button" className="at-undo" onClick={() => onUndoLink(c.source_id!)}>Not the same document</button>}</li>)}</ul></section>}
-      {decisions.length > 1 && <div className="at-filters" role="group" aria-label="Filter what needs attention">
+      {tab === 'todo' && decisions.length > 1 && <div className="at-filters" role="group" aria-label="Filter what needs attention">
         <button type="button" aria-pressed={severity === 'all'} onClick={() => setSeverity('all')}>All {decisions.length}</button>
         {SEVERITIES.filter(s => counts[s]).map(s => <button key={s} type="button" aria-pressed={severity === s} data-severity={s} onClick={() => setSeverity(s)}>{LABEL[s]} {counts[s]}</button>)}
         {areas.length > 1 && <select className="at-area" aria-label="Area" value={area} onChange={e => setArea(e.target.value)}><option value="">Every area</option>{areas.map(a => <option key={a} value={a}>{a}</option>)}</select>}
       </div>}
+    </div>
+    {tab === 'todo' && <>
+      {decisions.length === 0 && <p className="at-headline" role="status"><CheckCircle2 size={20} aria-hidden="true" /> You’re all caught up. Nothing needs a decision.</p>}
+      {since?.any && <p className="at-since">Since you were last here: {[since.filesChanged && `${since.filesChanged} file${since.filesChanged === 1 ? '' : 's'} changed`, since.linked && `${since.linked} linked to an earlier version`, since.newConflicts && `${since.newConflicts} new conflict${since.newConflicts === 1 ? '' : 's'}`, since.cleared && `${since.cleared} cleared`].filter(Boolean).join(', ')}.</p>}
+      {handled.length > 0 && <section className="at-handled" aria-label="Handled for you"><h2>Handled for you</h2>
+        <ul>{handled.map(({ change: c, undoable }) => <li key={c.id}><span><b>{c.source_title}</b> now replaces {c.diff.replaces}<i> · {when(c.created_at)} · {diffSummary(c.diff)}{c.diff.alerts_cleared.length ? `; ${c.diff.alerts_cleared.length} conflict${c.diff.alerts_cleared.length === 1 ? '' : 's'} cleared` : ''}</i></span>{canEdit && undoable && c.source_id && <button type="button" className="at-undo" onClick={() => onUndoLink(c.source_id!)}>Not the same document</button>}</li>)}</ul></section>}
       {shown.map(d => <DecisionCard key={d.alert.id} d={d} canEdit={canEdit} busy={busy === d.alert.id} onDecide={onDecide} onOpenSource={onOpenSource} workspaceId={data.workspaceId} />)}
       {decisions.length > 0 && shown.length === 0 && <p className="at-empty">Nothing matches this filter.</p>}
     </>}

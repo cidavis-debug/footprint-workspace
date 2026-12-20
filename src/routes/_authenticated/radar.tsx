@@ -96,8 +96,7 @@ function Radar() {
 
   return <AppShell workspaces={withAccess(data.workspaces, access)} value={data.workspaceId} onChange={id => { setSourceId(null); setPreviewId(null); void navigate({ search: { workspace: id, ...(design ? { view: 'design' as const } : {}) } }) }} mode={design ? 'design' : 'radar'} attention={waiting} email={user?.email ?? null} onSignOut={signOut}><main className="radar-shell">
     <section className="radar-main">
-      <p className="section-kicker">{design ? 'Current design' : 'Needs attention'}</p>
-      <h1 className="font-heading text-h1">{design ? 'What your files say now' : 'What needs a decision'}</h1>
+      <h1 className="sr-only">{design ? 'Current design' : 'Needs attention'}</h1>
       
       {design
         ? <DesignView data={data} onOpenSource={openSource} onDecide={() => void navigate({ search: { workspace: data.workspaceId } })} />
