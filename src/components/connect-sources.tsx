@@ -1,5 +1,6 @@
 import { X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { BRAND_ICONS } from '@/lib/brand-icons'
 import { CONNECTORS } from '@/lib/connectors'
 import { notWiredApi, STATUS_LABEL, type Connection, type ConnectionsApi } from '@/lib/connections'
@@ -109,7 +110,7 @@ export function ConnectSources({ workspaces, rootId, createFolder, onClose, api 
 
   const review = records?.filter(r => r.needsReview).length ?? 0
 
-  return <div className="sh-scrim" onMouseDown={e => { if (e.target === e.currentTarget) onClose() }}>
+  return createPortal(<div className="sh-scrim" onMouseDown={e => { if (e.target === e.currentTarget) onClose() }}>
     <div className="sh-card" role="dialog" aria-modal="true" aria-labelledby="cs-title" style={{ width: 'min(640px, 100%)' }}>
       <header className="sh-head">
         <h2 id="cs-title">Connect sources</h2>
@@ -117,27 +118,32 @@ export function ConnectSources({ workspaces, rootId, createFolder, onClose, api 
       </header>
 
       {returned?.failed && <p role="alert" className="sh-error">{failText(returned.failed)}</p>}
-      {returned?.connected && !progress && !done && <p role="status" className="sh-note"><b>Connected{connections.find(c => c.id === returned.connected)?.account ? ` as ${connections.find(c => c.id === returned.connected)!.account}` : ''}.</b> {connections.find(c => c.id === returned.connected)?.scope.length ? '' : 'Next: pick the folders to import (use “Choose folders to import” below).'}</p>}
+      {returned?.connected && !progress && !done && <p role="status" className="sh-note"><b>Connected{connections.find(c => c.id === returned.connected)?.account ? ` as ${connections.find(c => c.id === returned.connected)!.account}` : ''}.</b> {connections.find(c => c.id === returned.connected)?.scope.length ? '' : 'Next: pick what to import with “Add files” below.'}</p>}
       {progress && <p role="status" className="sh-note"><b>{progress}</b></p>}
       <h3>Connectors</h3>
-      <ul className="sh-list">
+      <div className="cs-cards">
         {CONNECTORS.map(c => {
           const mine = connections.filter(x => x.provider === providerOf(c.id))
           const ready = configured.includes(providerOf(c.id))
-          return <li key={c.id}>
-            {BRAND_ICONS[c.id] && <img src={BRAND_ICONS[c.id]} alt="" width={28} height={28} style={{ flex: 'none', marginRight: 10, objectFit: 'contain' }} />}
-            <span className="sh-who" style={{ flex: 1 }}><b>{c.name}</b><small>{c.brings}</small></span>
-            {ready
-              ? <button type="button" className="sh-linkbtn" disabled={!!working} aria-label={`Connect ${c.name}`} onClick={() => connect(providerOf(c.id))}>{working === providerOf(c.id) ? 'Opening…' : mine.length ? 'Add another account' : 'Connect'}</button>
-              : <button type="button" disabled aria-label={`${c.name}: not available yet`}>Not available yet</button>}
-            {mine.map(x => <div key={x.id} className="sh-who" style={{ flexBasis: '100%' }}>
-              <small><b>{x.account}</b> · {x.status === 'active' ? 'Connected' : STATUS_LABEL[x.status]}{x.status === 'needs_reauth' && <> · <button type="button" className="sh-textbtn" onClick={() => connect(providerOf(c.id))}>Sign in again</button></>} · {x.files} file{x.files === 1 ? '' : 's'}{x.lastSync ? ` · synced ${new Date(x.lastSync).toLocaleString()}` : ''}{x.scope.length ? ` · ${x.scope.join(', ')}` : ''} · <button type="button" className="sh-textbtn" disabled={!!working} onClick={() => choose(x)}>{x.scope.length ? 'Add folders' : <b>Choose folders to import</b>}</button>{x.scope.length > 0 && <> · <button type="button" className="sh-textbtn" disabled={!!working} onClick={() => sync(x)}>{working === x.id ? 'Syncing…' : 'Sync now'}</button></>} · <button type="button" className="sh-textbtn" onClick={() => void disconnect(x)}>Disconnect</button></small>
+          return <section key={c.id} className="cs-card" aria-label={c.name}>
+            <div className="cs-top">
+              {BRAND_ICONS[c.id] && <img src={BRAND_ICONS[c.id]} alt="" width={36} height={36} style={{ flex: 'none', objectFit: 'contain' }} />}
+              <span className="sh-who" style={{ flex: 1 }}><b>{c.name}</b><small>{c.brings}</small></span>
+              {!ready && <span className="cs-soon" aria-label={`${c.name}: not available yet`}>Not available yet</span>}
+            </div>
+            {ready && mine.length === 0 && <button type="button" className="cs-big" disabled={!!working} aria-label={`Connect ${c.name}`} onClick={() => connect(providerOf(c.id))}>{working === providerOf(c.id) ? 'Opening…' : `Connect ${c.name}`}</button>}
+            {mine.map(x => <div key={x.id} className="cs-acct">
+              <p className="cs-status"><span className="cs-dot" aria-hidden="true" />{x.status === 'active' ? 'Connected' : STATUS_LABEL[x.status]} · <b>{x.account}</b>{x.status !== 'active' && <> · <button type="button" className="sh-textbtn" onClick={() => connect(providerOf(c.id))}>Sign in again</button></>}</p>
+              <button type="button" className="cs-big" disabled={!!working} onClick={() => choose(x)}>{working === x.id ? 'Working…' : `Add files from ${c.name}`}</button>
+              <p className="cs-meta">{x.files} file{x.files === 1 ? '' : 's'} imported{x.lastSync ? ` · last synced ${new Date(x.lastSync).toLocaleString()}` : ''}{x.scope.length ? ` · folders: ${x.scope.join(', ')}` : ''}</p>
+              <p className="cs-meta">{x.scope.length > 0 && <><button type="button" className="sh-textbtn" disabled={!!working} onClick={() => sync(x)}>{working === x.id ? 'Syncing…' : 'Sync now'}</button> · </>}<button type="button" className="sh-textbtn" onClick={() => void disconnect(x)}>Disconnect</button></p>
             </div>)}
-          </li>
+            {ready && mine.length > 0 && <p className="cs-meta"><button type="button" className="sh-textbtn" disabled={!!working} aria-label={`Connect ${c.name}`} onClick={() => connect(providerOf(c.id))}>Connect another account</button></p>}
+          </section>
         })}
-      </ul>
+      </div>
       {connErr && <p role="alert" className="sh-error">{connErr}</p>}
-      <p className="sh-note">A connector shows Connect only when the server has its credentials. Until then, bring in what a connector fetched by loading its ingest output below.</p>
+      <p className="sh-note">Tool not listed yet? Load its ingest output below to bring its files in.</p>
 
       <h3>Import ingest output</h3>
       <input type="file" accept="application/json,.json" aria-label="Ingest output file" onChange={e => void load(e.target.files?.[0])} />
@@ -158,5 +164,5 @@ export function ConnectSources({ workspaces, rootId, createFolder, onClose, api 
       {done && <p role="status" className="sh-note">{done}</p>}
       {imported.length > 0 && <ul className="sh-list" aria-label="Imported files">{imported.map((n, i) => <li key={`${n}-${i}`}><span className="sh-who"><b>{n}</b></span></li>)}</ul>}
     </div>
-  </div>
+  </div>, document.body)
 }
