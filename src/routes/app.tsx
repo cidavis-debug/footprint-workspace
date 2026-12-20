@@ -1,9 +1,9 @@
 import { AppSkeleton, Lines, Rows } from '@/components/app/loader'
-import { createFileRoute, Navigate } from '@tanstack/react-router'
+import { createFileRoute, Link, Navigate } from '@tanstack/react-router'
 import { useServerFn } from '@tanstack/react-start'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Button, Input } from '@/design-system/apple-inspired-bec754'
-import { ArrowUp, ChevronRight, Copy, Ellipsis, Eye, FilePlus2, FileText, FolderUp, History, Link2, Paperclip, Plus, RotateCw, Search, SlidersHorizontal, Sparkles, SquarePen, Square, Trash2, Users, X } from 'lucide-react'
+import { ArrowUp, ChevronRight, Copy, Ellipsis, Eye, FilePlus2, FileText, FolderUp, History, Link2, Paperclip, Plus, RotateCw, Search, SlidersHorizontal, SquarePen, Square, Trash2, Users, X } from 'lucide-react'
 import { entryReady } from '@/components/app/entry'
 import { ChatMarkdown } from '@/components/chat-markdown'
 import { answerToMarkdown } from '@/lib/citation-markers'
@@ -19,7 +19,7 @@ import { analyzeEngineeringSource } from '@/lib/engineering.functions'
 import { fetchLinkContent } from '@/lib/links.functions'
 import { searchSources, type SourceSearchResult } from '@/lib/search.functions'
 import { MIN_QUERY_CHARS } from '@/lib/source-search'
-import { EngineeringAlerts, SourceEngineering } from '@/components/engineering-context'
+import { SourceEngineering } from '@/components/engineering-context'
 import { pageHead } from '@/components/page-head'
 import { type WorkspaceNode } from '@/components/workspace-picker'
 import { AppShell } from '@/components/app-shell'
@@ -49,7 +49,7 @@ type Source = { id: string; title: string; source_type: string; status: string; 
 /** Asked once when an upload looks like another version of a file already here. */
 type RevisionAsk = { newId: string; newTitle: string; oldId: string; oldTitle: string; newer: boolean; reason: string }
 
-export const Route = createFileRoute('/app')({ ssr: false, validateSearch: (s: Record<string, unknown>): { workspace?: string; sources?: boolean; ask?: string } => ({ ...(typeof s['workspace'] === 'string' ? { workspace: s['workspace'] } : {}), ...(typeof s['ask'] === 'string' && s['ask'].length <= 500 ? { ask: s['ask'] } : {}), ...(s['sources'] === true ? { sources: true } : {}) }), head: () => pageHead('Workspace — Footprint AI', 'Ask cited questions across every source in your shared team workspace, from Drive and Jira to Slack and your PLM.'), component: Workspace })
+export const Route = createFileRoute('/app')({ ssr: false, validateSearch: (s: Record<string, unknown>): { workspace?: string; sources?: boolean; ask?: string; go?: boolean } => ({ ...(typeof s['workspace'] === 'string' ? { workspace: s['workspace'] } : {}), ...(typeof s['ask'] === 'string' && s['ask'].length <= 500 ? { ask: s['ask'] } : {}), ...(s['sources'] === true ? { sources: true } : {}), ...(s['go'] === true && typeof s['ask'] === 'string' ? { go: true } : {}) }), head: () => pageHead('Workspace — Footprint AI', 'Ask cited questions across every source in your shared team workspace, from Drive and Jira to Slack and your PLM.'), component: Workspace })
 
 /** The analysis fingerprint and version must survive a file replacement so the next analysis can tell what changed. */
 function keepAnalysisMeta(metadata: unknown) {
@@ -58,7 +58,7 @@ function keepAnalysisMeta(metadata: unknown) {
 }
 
 function Workspace() {
-  const { workspace: requestedWorkspace, sources: requestedSources, ask: requestedAsk } = Route.useSearch()
+  const { workspace: requestedWorkspace, sources: requestedSources, ask: requestedAsk, go: autoSend } = Route.useSearch()
   const { user, loading, signOut } = useAuth()
   const [sourcesOpen, setSourcesOpen] = useState(false)
   const [prefs] = useSettings(user?.id)
@@ -118,6 +118,24 @@ function Workspace() {
   useEffect(() => { if (requestedAsk) setPrefill(p => ({ text: requestedAsk, n: (p?.n ?? 0) + 1 })) }, [requestedAsk])
   const [bulk, setBulk] = useState('')
   const [alertKey, setAlertKey] = useState(0)
+  // Conflicts waiting for a decision (the badge on "Needs attention" and the link in Files).
+  const [openCount, setOpenCount] = useState(0)
+  useEffect(() => {
+    if (!activeWorkspace) { setOpenCount(0); return }
+    let cancelled = false
+    void supabase.from('engineering_alerts').select('id', { count: 'exact', head: true }).eq('workspace_id', activeWorkspace).in('status', ['open', 'reviewed']).then(({ count }) => { if (!cancelled) setOpenCount(count ?? 0) })
+    return () => { cancelled = true }
+  }, [activeWorkspace, alertKey])
+  // Questions typed on another screen arrive here already sent.
+  const askRef = useRef<((q: string) => Promise<void>) | null>(null)
+  const analyzeRef = useRef<((id: string) => Promise<void>) | null>(null)
+  const sentAsk = useRef('')
+  useEffect(() => {
+    if (!autoSend || !requestedAsk || dataLoading || !activeWorkspace || (requestedWorkspace && activeWorkspace !== requestedWorkspace)) return
+    const key = `${activeWorkspace}|${requestedAsk}`, fn = askRef.current
+    if (sentAsk.current === key || !fn) return
+    sentAsk.current = key; void fn(requestedAsk)
+  }, [autoSend, requestedAsk, dataLoading, activeWorkspace, requestedWorkspace])
   const fileInput = useRef<HTMLInputElement>(null)
   const folderInput = useRef<HTMLInputElement>(null)
   const evidenceFn = useServerFn(getRadar)
@@ -129,6 +147,15 @@ function Workspace() {
   const { access, ready: accessReady } = useWorkspaceAccess(user && !user.is_anonymous ? user.id : null, workspaces.map(w => w.id))
   const myRole = access?.get(activeWorkspace)?.role
   const canEdit = myRole !== 'viewer'
+  // Every file is checked for conflicts when it arrives; new files wait while their version link is settled.
+  const holdAnalysis = useRef(new Set<string>()), autoChecked = useRef(new Set<string>())
+  useEffect(() => {
+    if (!accessReady || !canEdit || user?.is_anonymous) return
+    for (const s of sources) {
+      if (s.status !== 'ready' || s.engineering_analysis_status !== 'pending' || queued.includes(s.id) || holdAnalysis.current.has(s.id) || autoChecked.current.has(s.id)) continue
+      autoChecked.current.add(s.id); void analyzeRef.current?.(s.id)
+    }
+  }, [sources, queued, accessReady, canEdit, user])
   const [shareOpen, setShareOpen] = useState(false)
   const [connectOpen, setConnectOpen] = useState(false)
   // Returning from a provider's consent page lands on /app?connections=open: reopen Connect sources.
@@ -260,7 +287,8 @@ function Workspace() {
     } catch { if (run !== requestId.current) return; if (currentWorkspace.current === askedWorkspace) { setNotice('Something went wrong asking Footprint AI.'); setThread(t => t.slice(0, -1)) } }
     setAsking(false)
   }
-  const stop = () => {
+  askRef.current = ask
+  const stop = () => {
     requestId.current++
     setThread(t => t.map((m, i) => i === t.length - 1 && m.pending ? { ...m, pending: false, answer: 'Generation stopped.' } : m))
     setAsking(false)
@@ -313,7 +341,8 @@ function Workspace() {
     analysisQueue.current = run.catch(() => undefined)
     return run
   }
-  const runAnalysis = async (id: string) => {
+  analyzeRef.current = analyze
+  const runAnalysis = async (id: string) => {
     setAnalyzing(id)
     setSources(s => s.map(x => x.id === id ? { ...x, engineering_analysis_status: 'processing' } : x))
     let status = 'failed'
@@ -386,7 +415,8 @@ ${r.text}`), aiRead: true }
     setBusy(false)
     if (error) { await supabase.storage.from('sources').remove([path]); setNotice(`Could not save source: ${error.message}`); return 'failed' }
     if (inView) setSources(list => [...list, data])
-    setNotice(`Added “${file.name}”${longNote}.`)
+    holdAnalysis.current.add(data.id)
+    setNotice(`Added “${file.name}”${longNote}.`)
     void handleNewFile(data.id, file.name, extracted.text, existingRows ?? [], workspaceId, inView)
     return 'added'
   }
@@ -405,8 +435,9 @@ ${r.text}`), aiRead: true }
   }
   /** A new file may be the next version of one already here: link it (sure) or ask (unsure), before the conflict check runs. */
   const handleNewFile = async (newId: string, title: string, text: string, existing: { id: string; title: string; metadata: unknown }[], workspaceId: string, inView: boolean) => {
-    let guess: RevisionGuess = { kind: 'none' }
-    try {
+    const go = () => { holdAnalysis.current.delete(newId); return analyze(newId) }
+    let guess: RevisionGuess = { kind: 'none' }
+    try {
       const ids = revisionCandidates(title, existing), texts = new Map<string, string>()
       if (ids.length) { const { data } = await supabase.from('sources').select('id, content_text').in('id', ids); for (const r of data ?? []) if (r.content_text) texts.set(r.id, r.content_text) }
       guess = detectRevision(title, existing, text, texts)
@@ -417,13 +448,13 @@ ${r.text}`), aiRead: true }
         setNotice(`“${title}” looks like the next version of “${old.title}”. Linking them…`)
         const link = await linkRevision(supabase, { oldId: old.id, newId, oldTitle: old.title })
         if (inView) await reloadSources()
-        await analyze(newId)
+        await go()
         await finishRevision(workspaceId, { oldId: old.id, newId, oldTitle: old.title, newTitle: title, closed: link.closed })
-      } catch { setNotice(`Could not link “${title}” to “${old.title}”. It was added as its own file.`); void analyze(newId) }
+      } catch { setNotice(`Could not link “${title}” to “${old.title}”. It was added as its own file.`); void go() }
       return
     }
-    if (guess.kind !== 'none' && inView) { setSourcesOpen(false); setRevisionAsks(a => [...a, { newId, newTitle: title, oldId: guess.target.id, oldTitle: guess.target.title, newer: guess.newer, reason: guess.reason }]) }
-    void analyze(newId)
+    if (guess.kind !== 'none' && inView) { setSourcesOpen(false); setRevisionAsks(a => [...a, { newId, newTitle: title, oldId: guess.target.id, oldTitle: guess.target.title, newer: guess.newer, reason: guess.reason }]) }
+    void go()
   }
   const answerRevision = async (ask: RevisionAsk, yes: boolean) => {
     setRevisionAsks(a => a.filter(x => x !== ask))
@@ -602,15 +633,42 @@ ${r.text}`), aiRead: true }
 
   const connectionsApi = useMemo(() => supabaseConnections(activeWorkspace), [activeWorkspace])
 
+  // Connected apps are caught up when the app opens (at most every 30 minutes): changed files replace the old version in place.
+  const [keptUp, setKeptUp] = useState<{ at: number; added: number } | null>(null)
+  const caughtUp = useRef(false)
+  useEffect(() => {
+    if (caughtUp.current || dataLoading || !activeWorkspace || !accessReady || !canEdit || !user || user.is_anonymous || busy) return
+    const key = `fp-catchup:${user.id}`
+    const last = Number(localStorage.getItem(key) ?? 0)
+    if (Date.now() - last < 30 * 60 * 1000) { setKeptUp(k => k ?? (last ? { at: last, added: 0 } : null)); return }
+    caughtUp.current = true
+    void (async () => {
+      let handled = 0
+      try {
+        const { connections } = await connectionsApi.list()
+        for (const c of connections.filter(x => x.status === 'active' && x.scope.length > 0)) {
+          const files = await connectionsApi.syncAndFetch(c.id)
+          if (!files.length) continue
+          const targets = await folderTargets(files)
+          for (const f of files) { const r = await uploadFile(f, false, true, targets.get(f)); if (r === 'added') handled++ }
+        }
+        localStorage.setItem(key, String(Date.now()))
+        setKeptUp({ at: Date.now(), added: handled })
+        setNotice(handled > 0 ? `Caught up with your connected apps: ${handled} new or changed ${handled === 1 ? 'file' : 'files'}.` : '')
+      } catch { /* a quiet failure: the Connect screen shows what needs attention */ }
+    })()
+  }, [dataLoading, activeWorkspace, accessReady, canEdit, user, busy, connectionsApi])
+
   const statusLine = dataLoading ? 'Loading your workspace…' : workspaces.length > 0 ? `Answering from “${workspaces.find(w => w.id === activeWorkspace)?.name ?? 'Personal'}” sources.` : 'Create a workspace to bring your team’s files together.'
   const isLink = (t: string) => t === 'link' || t === 'url'
   const listLoading = dataLoading || (!!activeWorkspace && loadedFor !== activeWorkspace)
-  const sourcesPanel = <aside className="ax-glass ax-sources" data-dragging={dragging} aria-label="Sources" {...dropProps}>
+  const sourcesPanel = <aside className="ax-glass ax-sources" data-dragging={dragging} aria-label="Files" {...dropProps}>
     <div className="ax-src-head">
-      <div className="ax-panel-head"><h2>Sources</h2><span className="ax-count lp-mono">{listLoading ? '–' : sources.length}</span><button type="button" className="ax-iconbtn ax-close" aria-label="Close sources" onClick={() => setSourcesOpen(false)}><X size={16} aria-hidden="true" /></button></div>
-      <label className="ax-search"><Search size={15} aria-hidden="true" /><input aria-label="Search sources" placeholder="Search sources" value={search} onChange={e => setSearch(e.target.value)} /></label>
+      <div className="ax-panel-head"><h2>Files</h2><span className="ax-count lp-mono">{listLoading ? '–' : sources.length}</span><button type="button" className="ax-iconbtn ax-close" aria-label="Close files" onClick={() => setSourcesOpen(false)}><X size={16} aria-hidden="true" /></button></div>
+      {keptUp && <p className="ax-kept lp-mono" role="status">Connected apps checked {keptUp.at > Date.now() - 60_000 ? 'just now' : `at ${new Date(keptUp.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`}{keptUp.added ? ` · ${keptUp.added} updated` : ''}</p>}
+      <label className="ax-search"><Search size={15} aria-hidden="true" /><input aria-label="Search files" placeholder="Search files" value={search} onChange={e => setSearch(e.target.value)} /></label>
       {canEdit && <div className="ax-menu-wrap">
-        <button type="button" className="ax-addsrc ax-menu-trigger" aria-haspopup="menu" aria-expanded={menu === 'add'} onClick={() => setMenu(m => m === 'add' ? null : 'add')} disabled={busy}><Plus size={16} aria-hidden="true" /> Add source</button>
+        <button type="button" className="ax-addsrc ax-menu-trigger" aria-haspopup="menu" aria-expanded={menu === 'add'} onClick={() => setMenu(m => m === 'add' ? null : 'add')} disabled={busy}><Plus size={16} aria-hidden="true" /> Add files</button>
         {menu === 'add' && <div className="ax-menu ax-menu-fit" role="menu">
           <button type="button" role="menuitem" title="Accepts PDF, DOCX, PPTX, XLSX, CSV, JSON, VTT, MD, TXT and images" onClick={() => { setMenu(null); openUpload() }}><FilePlus2 size={15} aria-hidden="true" /> Upload file<span className="lp-mono">from your computer</span></button>
           <button type="button" role="menuitem" title="Uploads every supported file inside the folder, including subfolders" onClick={() => { setMenu(null); openUploadFolder() }}><FolderUp size={15} aria-hidden="true" /> Upload folder<span className="lp-mono">all files inside</span></button>
@@ -624,7 +682,7 @@ ${r.text}`), aiRead: true }
       </form>}
     </div>
 
-    <EngineeringAlerts readOnly={!canEdit} workspaceId={activeWorkspace} refreshKey={alertKey} onAsk={q => setPrefill(p => ({ text: q, n: (p?.n ?? 0) + 1 }))} />
+    {openCount > 0 && <Link to="/radar" search={{ workspace: activeWorkspace }} className="ax-attn-link"><b>{openCount}</b> {openCount === 1 ? 'conflict needs' : 'conflicts need'} a decision <ChevronRight size={14} aria-hidden="true" /></Link>}
     {focusSource && <p className="ax-note">Cited source: <strong>{focusSource}</strong></p>}
 
     {search.trim().length >= MIN_QUERY_CHARS && <section className="ax-hits" aria-label="Matches in document text" aria-live="polite">
@@ -678,14 +736,13 @@ ${r.text}`), aiRead: true }
     {canEdit && <details className="ax-manage">
       <summary><SlidersHorizontal size={14} aria-hidden="true" /> Manage<ChevronRight size={14} className="ax-chev" aria-hidden="true" /></summary>
       <div className="ax-manage-body">
-        <button type="button" className="ax-wide" onClick={() => void analyzeExisting()} disabled={!!bulk}><Sparkles size={15} aria-hidden="true" /> Analyze existing sources</button>
-        <button type="button" className="ax-wide" onClick={() => void analyzeExisting(true)} disabled={!!bulk}><RotateCw size={15} aria-hidden="true" /> Re-check all sources for conflicts</button>
+        <button type="button" className="ax-wide" onClick={() => void analyzeExisting(true)} disabled={!!bulk}><RotateCw size={15} aria-hidden="true" /> Check all files again</button>
         {bulk && <span role="status" className="lp-mono ax-note ax-busy">{bulk}</span>}
       </div>
     </details>}
   </aside>
 
-  return <AppShell workspaces={withAccess(workspaces, access)} value={activeWorkspace} onChange={setActiveWorkspace} onCreate={createWorkspace} onDelete={deleteWorkspace} onRename={renameWorkspace} busy={busy} mode="ask" email={user.email ?? null} loading={dataLoading} onSources={() => setSourcesOpen(o => !o)} onSignOut={signOut} right={sourcesPanel} rightOpen={sourcesOpen} onRightClose={() => setSourcesOpen(false)} rightCollapsed={rightCollapsed} onToggleRight={() => setRightCollapsed(c => !c)}>
+  return <AppShell workspaces={withAccess(workspaces, access)} value={activeWorkspace} onChange={setActiveWorkspace} onCreate={createWorkspace} onDelete={deleteWorkspace} onRename={renameWorkspace} busy={busy} mode="ask" attention={openCount} email={user.email ?? null} loading={dataLoading} onSources={() => setSourcesOpen(o => !o)} onSignOut={signOut} right={sourcesPanel} rightOpen={sourcesOpen} onRightClose={() => setSourcesOpen(false)} rightCollapsed={rightCollapsed} onToggleRight={() => setRightCollapsed(c => !c)}>
     <main className="ax-chat" ref={mainRef} data-dragging={dragging} {...dropProps}>
       {dragging && canEdit && <div className="ax-dropzone" aria-hidden="true"><span>Drop files to add them to this workspace</span></div>}
       <div className="ax-chat-bar">

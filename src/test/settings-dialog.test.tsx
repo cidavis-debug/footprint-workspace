@@ -4,7 +4,7 @@ import { describe, expect, it, vi, beforeEach } from 'vitest'
 const disconnect = vi.fn(async () => {})
 const list = vi.fn(async () => ({ configured: ['google'], connections: [{ id: 'c1', provider: 'gmail', account: 'me@x.com', status: 'active', scope: [], lastSync: null, files: 2 }] }))
 vi.mock('@/lib/connections-api', () => ({ supabaseConnections: () => ({ list, disconnect }) }))
-vi.mock('@/integrations/supabase/client', () => ({ supabase: {} }))
+vi.mock('@/integrations/supabase/client', () => ({ supabase: { auth: { getUser: async () => ({ data: { user: { user_metadata: {} } } }), updateUser: async () => ({ error: null }) } } }))
 
 import { SettingsDialog } from '@/components/settings-dialog'
 import { readSettings } from '@/lib/settings'

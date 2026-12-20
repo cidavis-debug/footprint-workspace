@@ -7,6 +7,21 @@ import { supabaseConnections } from '@/lib/connections-api'
 import { exportFilename, initialsOf, resetSettings, shownName, useSettings } from '@/lib/settings'
 import './settings.css'
 
+type Digest = 'off' | 'daily' | 'weekly'
+/** Opt-in for the summary email, kept in the person's account data so no table is needed. */
+function EmailSummary() {
+  const [value, setValue] = useState<Digest>('off'), [ready, setReady] = useState(false), [msg, setMsg] = useState('')
+  useEffect(() => { void supabase.auth.getUser().then(({ data }) => { const d = (data.user?.user_metadata as { digest?: string } | undefined)?.digest; setValue(d === 'daily' || d === 'weekly' ? d : 'off'); setReady(true) }) }, [])
+  const change = async (v: Digest) => {
+    setValue(v); setMsg('')
+    const { error } = await supabase.auth.updateUser({ data: { digest: v } })
+    setMsg(error ? 'Could not save that. Please try again.' : v === 'off' ? 'No emails.' : 'Saved. Emails only go out when something changed.')
+  }
+  return <label className="st-field"><span>Email me what changed</span>
+    <select value={value} disabled={!ready} onChange={e => void change(e.target.value as Digest)}>
+      <option value="off">Don’t email me</option><option value="daily">Every day</option><option value="weekly">Every week</option>
+    </select>{msg && <small role="status">{msg}</small>}</label>
+}
 export type SettingsTab = 'profile' | 'ask' | 'apps' | 'data'
 const TABS: { id: SettingsTab; label: string }[] = [
   { id: 'profile', label: 'My profile' },
@@ -59,7 +74,8 @@ export function SettingsDialog({ userId, email, workspaces, workspaceId, initial
             <div className="st-field"><span>Email you sign in with</span><p className="st-static">{email ?? 'Not available'}</p></div>
             {onSignOut && <button type="button" className="st-btn" onClick={onSignOut}><LogOut size={15} aria-hidden="true" /> Log out</button>}
           </>}
-          {tab === 'ask' && <>
+          {tab === 'ask' && <>
+            <EmailSummary />
             <label className="st-field"><span>Open this workspace when I sign in</span>
               <select value={s.defaultWorkspace} onChange={e => update({ defaultWorkspace: e.target.value })}>
                 <option value="">My first workspace</option>
