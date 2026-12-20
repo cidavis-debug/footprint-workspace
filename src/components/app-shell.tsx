@@ -111,8 +111,8 @@ export function AppShell({ workspaces, value, onChange, onCreate, onDelete, onRe
       <nav className="ax-modes" data-mode={mode} aria-label="Where to go">
         <i className="ax-modes-thumb" aria-hidden="true" />
         <Link to="/radar" search={search} className="ax-mode" data-active={mode === 'radar'} aria-current={mode === 'radar' ? 'page' : undefined}><Radar size={16} aria-hidden="true" /> Needs attention{!!attention && <b className="ax-badge" aria-label={`${attention} waiting`}>{attention}</b>}</Link>
-        <Link to="/radar" search={{ ...search, view: 'design' }} className="ax-mode" data-active={mode === 'design'} aria-current={mode === 'design' ? 'page' : undefined}><ListChecks size={16} aria-hidden="true" /> Current design</Link>
         <Link to="/app" search={search} className="ax-mode" data-active={mode === 'ask'} aria-current={mode === 'ask' ? 'page' : undefined}><MessageSquare size={16} aria-hidden="true" /> Ask</Link>
+        <Link to="/radar" search={{ ...search, view: 'design' }} className="ax-mode" data-active={mode === 'design'} aria-current={mode === 'design' ? 'page' : undefined}><ListChecks size={16} aria-hidden="true" /> Current design</Link>
       </nav>
       <div className="ax-account">
         <div className="ax-mobile-ws"><WorkspacePicker workspaces={workspaces} value={value} onChange={onChange} {...(onCreate ? { onCreate } : {})} {...(onDelete ? { onDelete } : {})} {...(busy !== undefined ? { busy } : {})} /></div>
