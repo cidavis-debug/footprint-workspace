@@ -21,7 +21,7 @@ describe('GmailPicker', () => {
     fireEvent.change(screen.getByLabelText('Search Gmail'), { target: { value: 'from:ana' } })
     await waitFor(() => expect(a.messages).toHaveBeenLastCalledWith('c1', { label: undefined, q: 'from:ana', page: undefined }))
     fireEvent.click(screen.getAllByRole('checkbox')[1]!)
-    fireEvent.click(screen.getByRole('button', { name: /Import 1 selected email/ }))
+    fireEvent.click(screen.getByRole('button', { name: /Add 1 email/ }))
     await waitFor(() => expect(onImport).toHaveBeenCalledWith([{ ref: 'msg:m1', name: 'BOM rev C', kind: 'gmail-msg' }]))
   })
   it('shows an empty state and an error with retry', async () => {

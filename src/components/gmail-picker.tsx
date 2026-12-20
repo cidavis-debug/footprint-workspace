@@ -52,7 +52,7 @@ export function GmailPicker({ connection, api, onClose, onImport }: Props) {
   const toggle = (m: MailRow) => setPicked(p => { const n = new Map(p); if (n.has(m.id)) n.delete(m.id); else n.set(m.id, m); return n })
   const allOn = rows.length > 0 && rows.every(m => picked.has(m.id))
   const toggleAll = () => setPicked(p => { const n = new Map(p); rows.forEach(m => allOn ? n.delete(m.id) : n.set(m.id, m)); return n })
-  const go = async (picks: GmailPick[]) => { setBusy(true); try { await onImport(picks) } catch (e) { setErr(e instanceof Error ? e.message : 'Import failed.'); setBusy(false) } }
+  const go = async (picks: GmailPick[]) => { setBusy(true); try { await onImport(picks) } catch (e) { setErr(e instanceof Error ? e.message : 'Could not add the emails. Try again.'); setBusy(false) } }
   const importPicked = () => void go([...picked.values()].map(m => ({ ref: `msg:${m.id}`, name: m.subject.slice(0, 80), kind: 'gmail-msg' as const })))
   const importAll = () => {
     const search = [label ? labelTerm(label) : '', q].filter(Boolean).join(' ')
@@ -61,22 +61,22 @@ export function GmailPicker({ connection, api, onClose, onImport }: Props) {
   const scope = q ? 'this search' : label ? `"${label.name}"` : 'all mail'
 
   return createPortal(<div className="gp-scrim" onMouseDown={e => { if (e.target === e.currentTarget) onClose() }}>
-    <div className="gp" role="dialog" aria-modal="true" aria-label="Choose emails to import">
+    <div className="gp" role="dialog" aria-modal="true" aria-label="Add emails from Gmail">
       <header className="gp-head">
-        <Mail size={18} aria-hidden="true" /><b>Import from Gmail</b><span className="gp-acct">{connection.account}</span>
+        <Mail size={18} aria-hidden="true" /><b>Add emails from Gmail</b><span className="gp-acct">{connection.account}</span>
         <label className="gp-search"><Search size={15} aria-hidden="true" />
-          <input type="search" autoFocus aria-label="Search Gmail" placeholder="Search Gmail, e.g. from:supplier has:attachment newer_than:30d" value={text} onChange={e => setText(e.target.value)} />
+          <input type="search" autoFocus aria-label="Search Gmail" placeholder="Search your email, e.g. from:supplier has:attachment" value={text} onChange={e => setText(e.target.value)} />
         </label>
         <button type="button" className="gp-x" aria-label="Close" onClick={onClose}><X size={16} aria-hidden="true" /></button>
       </header>
       <div className="gp-body">
-        <nav className="gp-labels" aria-label="Gmail labels">
+        <nav className="gp-labels" aria-label="Gmail folders">
           <button type="button" className={!label ? 'on' : ''} onClick={() => setLabel(null)}>All mail</button>
           {labels.map(l => <button key={l.ref} type="button" className={label?.ref === l.ref ? 'on' : ''} onClick={() => setLabel(l)}>{l.name}</button>)}
         </nav>
         <section className="gp-list" aria-label="Emails">
           <div className="gp-bar">
-            <label><input type="checkbox" checked={allOn} onChange={toggleAll} disabled={!rows.length} /> Select all shown</label>
+            <label><input type="checkbox" checked={allOn} onChange={toggleAll} disabled={!rows.length} /> Select all</label>
             <span aria-live="polite">{picked.size} selected</span>
           </div>
           <div className="gp-rows">
@@ -95,8 +95,8 @@ export function GmailPicker({ connection, api, onClose, onImport }: Props) {
         </section>
       </div>
       <footer className="gp-foot">
-        <button type="button" className="gp-alt" disabled={busy || loading} onClick={importAll} title="Imports every email that matches, now and on future syncs">Import everything in {scope} and keep it synced</button>
-        <button type="button" className="gp-go" disabled={busy || picked.size === 0} onClick={importPicked}>{busy ? 'Importing…' : `Import ${picked.size || ''} selected email${picked.size === 1 ? '' : 's'}`}</button>
+        <button type="button" className="gp-alt" disabled={busy || loading} onClick={importAll} title="Adds every matching email now and any new ones later">Add all emails in {scope} and keep them up to date</button>
+        <button type="button" className="gp-go" disabled={busy || picked.size === 0} onClick={importPicked}>{busy ? 'Adding…' : picked.size ? `Add ${picked.size} email${picked.size === 1 ? '' : 's'}` : 'Add selected emails'}</button>
       </footer>
     </div>
   </div>, document.body)

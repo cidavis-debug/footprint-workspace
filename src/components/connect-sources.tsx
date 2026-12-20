@@ -62,13 +62,13 @@ export function ConnectSources({ onClose, api = notWiredApi, onImport, returned 
       setImported(files.map(f => f.name))
       setDone(files.length
         ? `Imported ${files.length} file${files.length === 1 ? '' : 's'} from ${c.account}. They are in your workspace now and tagged as they are analysed. Unchanged files are skipped next time.`
-        : c.provider === 'gmail' ? 'No emails found for what you picked. Try another label or search.' : 'No files found in the folders you picked. Choose a folder that has documents in it.')
+        : c.provider === 'gmail' ? 'No emails found for what you picked. Try a different folder or search.' : 'No files found in the folders you picked. Choose a folder that has documents in it.')
     } finally { setProgress('') }
   }
   const choose = (c: Connection) => void run(c.id, 'Choosing folders', async () => { if (await api.chooseFolders(c.id)) await syncNow(c) })
   const sync = (c: Connection) => void run(c.id, 'Sync', () => syncNow(c))
   const disconnect = async (c: Connection) => {
-    if (!window.confirm(`Disconnect ${c.account}? Files already imported stay; nothing new will sync.`)) return
+    if (!window.confirm(`Disconnect ${c.account}? What you already added stays; nothing new will be added.`)) return
     try { await api.disconnect(c.id); await loadConnections() } catch { setConnErr('Could not disconnect. Try again.') }
   }
   const [done, setDone] = useState('')
@@ -78,7 +78,7 @@ export function ConnectSources({ onClose, api = notWiredApi, onImport, returned 
   const importGmail = async (c: Connection, picks: GmailPick[]) => {
     if (!api.addSources) return
     await api.addSources(c.id, picks); setGm(null)
-    await run(c.id, 'Importing', () => syncNow(c))
+    await run(c.id, 'Adding emails', () => syncNow(c))
   }
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
@@ -111,10 +111,10 @@ export function ConnectSources({ onClose, api = notWiredApi, onImport, returned 
             {mine.map(x => <div key={x.id} className="cs-acct">
               <p className="cs-status"><span className="cs-dot" aria-hidden="true" />{x.status === 'active' ? 'Connected' : STATUS_LABEL[x.status]} · <b>{x.account}</b>{x.status !== 'active' && <> · <button type="button" className="sh-textbtn" onClick={() => connect(providerOf(c.id))}>Sign in again</button></>}</p>
               {x.provider === 'gmail'
-                ? <button type="button" className="cs-big" disabled={!!working} onClick={() => openGmail(x)}>{working === x.id ? 'Working…' : 'Choose labels or a search'}</button>
+                ? <button type="button" className="cs-big" disabled={!!working} onClick={() => openGmail(x)}>{working === x.id ? 'Working…' : 'Add emails'}</button>
                 : <button type="button" className="cs-big" disabled={!!working} onClick={() => choose(x)}>{working === x.id ? 'Working…' : `Add files from ${c.name}`}</button>}
-              <p className="cs-meta">{x.files} {x.provider === 'gmail' ? 'email/attachment' : 'file'}{x.files === 1 ? '' : 's'} imported{x.lastSync ? ` · last synced ${new Date(x.lastSync).toLocaleString()}` : ''}{x.scope.length ? ` · added: ${x.scope.join(', ')}` : ''}</p>
-              <p className="cs-meta">{x.scope.length > 0 && <><button type="button" className="sh-textbtn" disabled={!!working} onClick={() => sync(x)}>{working === x.id ? 'Syncing…' : 'Sync now'}</button> · </>}<button type="button" className="sh-textbtn" onClick={() => void disconnect(x)}>Disconnect</button></p>
+              <p className="cs-meta">{x.files} {x.provider === 'gmail' ? 'email or attachment' : 'file'}{x.files === 1 ? '' : 's'} added{x.lastSync ? ` · last synced ${new Date(x.lastSync).toLocaleString()}` : ''}{x.scope.length ? ` · added: ${x.scope.join(', ')}` : ''}</p>
+              <p className="cs-meta">{x.scope.length > 0 && <><button type="button" className="sh-textbtn" disabled={!!working} onClick={() => sync(x)}>{working === x.id ? 'Checking…' : x.provider === 'gmail' ? 'Get new emails' : 'Check for new files'}</button> · </>}<button type="button" className="sh-textbtn" onClick={() => void disconnect(x)}>Disconnect</button></p>
             </div>)}
             {ready && mine.length > 0 && <p className="cs-meta"><button type="button" className="sh-textbtn" disabled={!!working} aria-label={`Connect ${c.name}`} onClick={() => connect(providerOf(c.id))}>Connect another account</button></p>}
           </section>
