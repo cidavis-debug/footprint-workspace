@@ -114,7 +114,6 @@ export function ConnectSources({ onClose, api = notWiredApi, onImport, returned 
               {x.provider === 'gmail'
                 ? <button type="button" className="cs-big" disabled={!!working} onClick={() => openGmail(x)}>{working === x.id ? 'Working…' : 'Add emails'}</button>
                 : <button type="button" className="cs-big" disabled={!!working} onClick={() => choose(x)}>{working === x.id ? 'Working…' : `Add files from ${c.name}`}</button>}
-              <p className="cs-meta">{x.files} {x.provider === 'gmail' ? 'email or attachment' : 'file'}{x.files === 1 ? '' : 's'} added{x.lastSync ? ` · last synced ${new Date(x.lastSync).toLocaleString()}` : ''}{x.scope.length ? ` · added: ${x.scope.join(', ')}` : ''}</p>
               <p className="cs-meta">{x.scope.length > 0 && <><button type="button" className="sh-textbtn" disabled={!!working} onClick={() => sync(x)}>{working === x.id ? 'Checking…' : x.provider === 'gmail' ? 'Get new emails' : 'Check for new files'}</button> · </>}<button type="button" className="sh-textbtn" onClick={() => void disconnect(x)}>Disconnect</button></p>
             </div>)}
             {loaded && ready && mine.length > 0 && <p className="cs-meta"><button type="button" className="sh-textbtn" disabled={!!working} aria-label={`Connect ${c.name}`} onClick={() => connect(providerOf(c.id))}>Connect another account</button></p>}
