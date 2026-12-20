@@ -127,7 +127,7 @@ export function ShareDialog({ workspaceId, workspaceName, userId, role, onClose,
         </ul>
       </>}
 
-      <p className="sh-note">Editors add and change sources. Viewers read and ask questions. Access includes everything nested inside this workspace. Chats stay private to each person.</p>
+      <p className="sh-note">Editors can add and change files. Viewers can read and ask questions. Access includes everything nested inside this workspace. Chats stay private to each person.</p>
     </div>
   </div>
 }

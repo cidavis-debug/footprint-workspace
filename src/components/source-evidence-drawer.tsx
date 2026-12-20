@@ -42,12 +42,12 @@ export function SourceEvidenceDrawer({ source, claims, quote, location, passage,
         ? <p className="whitespace-pre-wrap engineering-passage">{passage.before}<mark>{passage.match}</mark>{passage.after}</p>
         : quote && <blockquote className="engineering-evidence">“{quote}”</blockquote>}
       {source.engineering_summary && <p>{source.engineering_summary}</p>}
-      {passage ? null : source.content_snippet ? <p className="whitespace-pre-wrap">{source.content_snippet}</p> : <p className="text-muted-foreground">No extracted text is available yet.</p>}
+      {passage ? null : source.content_snippet ? <p className="whitespace-pre-wrap">{source.content_snippet}</p> : <p className="text-muted-foreground">We haven’t read this file yet.</p>}
       {source.url && <a className="site-link" href={source.url} target="_blank" rel="noreferrer">Open original link ↗</a>}
       {source.file_path && <Button variant="quiet" onClick={() => void openFile()}><Icon name="ArrowUpRight" /> Open original file</Button>}
       {error && <p role="alert" className="text-destructive">{error}</p>}
       {visibleClaims.map(c => <ClaimEvidence key={c.id} claim={c} onView={onViewFull ? () => onViewFull(source.id, c.evidence_excerpt || null) : undefined} />)}
-      {search && visibleClaims.length === 0 && <p className="text-muted-foreground">No matching engineering claims.</p>}
+      {search && visibleClaims.length === 0 && <p className="text-muted-foreground">No related facts found.</p>}
     </div>}
   </SourcesDrawer>
 }

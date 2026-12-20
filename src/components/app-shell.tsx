@@ -115,7 +115,7 @@ export function AppShell({ workspaces, value, onChange, onCreate, onDelete, busy
       <WorkspaceTree workspaces={workspaces} value={value} onChange={onChange} {...(onCreate ? { onCreate } : {})} {...(onDelete ? { onDelete } : {})} {...(busy !== undefined ? { busy } : {})} />
       {workspaces.length === 0 && (loading
         ? <Rows count={4} icon={false} label="Loading workspaces…" />
-        : <p className="ax-empty">Create a workspace to bring your team’s sources together.</p>)}
+        : <p className="ax-empty">Create a workspace to bring your team’s files together.</p>)}
     </nav>
 
     <div className="ax-center">{children}</div>

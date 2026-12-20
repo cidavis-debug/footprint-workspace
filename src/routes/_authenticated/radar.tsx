@@ -79,14 +79,14 @@ function Radar() {
       </div>
       {error && <p role="alert" className="text-destructive">{error}</p>}
       {limited.length > 0 && <section className="radar-limited" aria-label="Sources with limited analysis" role="note">
-        <h2 className="font-heading text-h2">Limited analysis</h2>
+        <h2 className="font-heading text-h2">Files we could only partly check</h2>
         {limited.map(l => <p key={l.id} className="text-muted-foreground"><strong>{l.title}:</strong> {l.notices.join(' ')}</p>)}
       </section>}
       {data.changes.length > 0 && <section className="radar-changes" aria-label="Recent source changes">
         <h2 className="font-heading text-h2">Recent source changes</h2>
         {data.changes.slice(0, 5).map(c => <SourceChangeCard key={c.id} change={c} />)}
       </section>}
-      {visible.length === 0 ? <div className="radar-empty"><Illustration name="verified" /><h2 className="font-heading text-h2">{filter === 'All' ? 'Nothing needs your attention.' : `No ${filter.toLowerCase()} alerts.`}</h2><p className="text-muted-foreground">Footprint AI compares claims across every connected source and raises conflicts, changed constraints, interface mismatches, EBOM-to-MBOM differences and unsupported assumptions, with evidence for your team to review.</p></div> : <div className="radar-feed">{visible.map(a => {
+      {visible.length === 0 ? <div className="radar-empty"><Illustration name="verified" /><h2 className="font-heading text-h2">{filter === 'All' ? 'Nothing needs your attention.' : `No ${filter.toLowerCase()} alerts.`}</h2><p className="text-muted-foreground">Footprint AI compares your files and tells you when they disagree: conflicting numbers, changed requirements, parts that don’t match, and claims nothing backs up. Each one comes with the evidence.</p></div> : <div className="radar-feed">{visible.map(a => {
         const claims = [data.claims.find(c => c.id === a.new_claim_id), data.claims.find(c => c.id === a.related_claim_id)].filter(c => c !== undefined)
         const sources = data.sources.filter(s => claims.some(c => c.source_id === s.id))
         const confidence = alertConfidence(claims)
@@ -96,7 +96,7 @@ function Radar() {
           <h2 className="font-heading text-h2">{a.title}</h2><p>{a.summary}</p>
           {current && <p className="text-muted-foreground">{current}</p>}
           {a.affected_systems.length > 0 && <p className="text-muted-foreground">Affected systems: {a.affected_systems.join(', ')}</p>}
-          <details><summary className="engineering-summary">Claims & evidence</summary><div className="space-y-4 mt-4">{claims.map((c, i) => <div key={c.id}><p className="text-sm text-muted-foreground">{i === 0 ? 'New claim' : 'Related existing claim'}</p><ClaimEvidence claim={c} location={data.locations[c.id]} onSource={() => openSource(c.source_id, c.evidence_excerpt ? { quote: c.evidence_excerpt, location: data.locations[c.id] ?? null } : null)} onView={() => openPreview(c.source_id, c.evidence_excerpt || null)} /></div>)}{claims.length === 0 && <p className="text-muted-foreground">Supporting claims are no longer available.</p>}</div></details>
+          <details><summary className="engineering-summary">What we found</summary><div className="space-y-4 mt-4">{claims.map((c, i) => <div key={c.id}><p className="text-sm text-muted-foreground">{i === 0 ? 'New claim' : 'Related existing claim'}</p><ClaimEvidence claim={c} location={data.locations[c.id]} onSource={() => openSource(c.source_id, c.evidence_excerpt ? { quote: c.evidence_excerpt, location: data.locations[c.id] ?? null } : null)} onView={() => openPreview(c.source_id, c.evidence_excerpt || null)} /></div>)}{claims.length === 0 && <p className="text-muted-foreground">Supporting claims are no longer available.</p>}</div></details>
           <div className="flex flex-wrap gap-2">{sources.map(s => <CitationChip key={s.id} href="#evidence" kind={s.source_type === 'file' ? 'file' : 'link'} onClick={e => { e.preventDefault(); openSource(s.id) }}>{s.title}</CitationChip>)}</div>
           <div className="flex flex-wrap gap-2"><Link to="/app" search={{ workspace: data.workspaceId, ask: alertQuestion(a.title, sources.map(s => s.title)) }} className="site-link">Ask about this</Link>{canEdit && <><Button size="sm" variant="quiet" disabled={busy === a.id} onClick={() => void update(a.id, 'reviewed')}><Icon name="Check" /> Review</Button><Button size="sm" variant="quiet" disabled={busy === a.id} onClick={() => void update(a.id, 'resolved')}>Resolve</Button><Button size="sm" variant="ghost" disabled={busy === a.id} onClick={() => void update(a.id, 'dismissed')}><Icon name="X" /> Dismiss</Button></>}</div>
         </article>

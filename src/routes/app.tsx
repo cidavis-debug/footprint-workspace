@@ -310,7 +310,7 @@ function Workspace() {
     setSources(s => s.map(x => x.id === id ? { ...x, engineering_analysis_status: 'processing' } : x))
     let status = 'failed'
     try { const r = await analyzeFn({ data: { sourceId: id } }); status = r.status === 'skipped' ? 'pending' : r.status; if (r.error) setNotice(r.error); else if (r.status === 'complete' && r.change) { const c = r.change, title = sources.find(x => x.id === id)?.title ?? 'source', parts = [c.changed && `${c.changed} value${c.changed === 1 ? '' : 's'} changed`, c.added && `${c.added} added`, c.removed && `${c.removed} removed`].filter(Boolean).join(', ') || 'no engineering claims changed'; setNotice(`“${title}” updated (v${c.from} → v${c.to}): ${parts}. ${c.raised} new alert${c.raised === 1 ? '' : 's'}, ${c.cleared} cleared. See Radar for details.`) }
-      else if (r.status === 'complete') { const title = sources.find(x => x.id === id)?.title ?? 'source'; setNotice(r.claims === 0 ? `Analyzed “${title}”: no engineering claims found.` : `Analyzed “${title}”: ${r.claims} claims, ${r.alerts} alert${r.alerts === 1 ? '' : 's'}${r.compared ? ` (compared with ${r.compared} claims from other sources)` : ''}.`) } } catch { setNotice('Analysis failed. The source is still available.') }
+      else if (r.status === 'complete') { const title = sources.find(x => x.id === id)?.title ?? 'source'; setNotice(r.claims === 0 ? `Checked “${title}”: nothing to compare yet.` : `Checked “${title}”: found ${r.claims} fact${r.claims === 1 ? '' : 's'} and ${r.alerts} conflict${r.alerts === 1 ? '' : 's'}${r.compared ? ` (compared with ${r.compared} from your other files)` : ''}.`) } } catch { setNotice('Could not check this file for conflicts. Your file is still saved.') }
     const { data } = await supabase.from('sources').select('engineering_analysis_status, engineering_summary').eq('id', id).maybeSingle()
     setSources(s => s.map(x => x.id === id ? { ...x, engineering_analysis_status: data?.engineering_analysis_status ?? status, engineering_summary: data?.engineering_summary ?? x.engineering_summary } : x))
     if (user.is_anonymous) reportDemoAnalysis(sources.find(x => x.id === id)?.title, data?.engineering_analysis_status === 'complete' && status === 'complete' ? 'complete' : 'failed')
@@ -318,8 +318,8 @@ function Workspace() {
   }
   const analyzeExisting = async (all = false) => {
     const todo = sources.filter(s => s.status === 'ready' && (all || s.engineering_analysis_status !== 'complete'))
-    if (!todo.length) { setNotice('All indexed sources are already analyzed.'); return }
-    for (const [i, s] of todo.entries()) { setBulk(`Analyzing ${i + 1} of ${todo.length}…`); await analyze(s.id) }
+    if (!todo.length) { setNotice('Everything is already checked.'); return }
+    for (const [i, s] of todo.entries()) { setBulk(`Checking ${i + 1} of ${todo.length}…`); await analyze(s.id) }
     setBulk(''); setNotice(`${all ? 'Re-checked' : 'Analyzed'} ${todo.length} source${todo.length === 1 ? '' : 's'}. Open Radar to review any conflicts.`)
   }
 
@@ -331,7 +331,7 @@ function Workspace() {
     setBusy(true); setNotice(`Checking “${file.name}”…`)
     const hash = await sha256Hex(file)
     const { data: existingRows, error: existingErr } = await supabase.from('sources').select('id, title, metadata').eq('workspace_id', workspaceId).limit(1000)
-    if (existingErr) { setBusy(false); setNotice('Could not check for existing copies. Please try again.'); return 'failed' }
+    if (existingErr) { setBusy(false); setNotice('Could not check whether this file is already here. Please try again.'); return 'failed' }
     const decision = classifyUpload(existingRows ?? [], file.name, hash)
     if (decision.kind === 'duplicate') { setBusy(false); setNotice(`“${file.name}” is already in this workspace (as “${decision.existing.title}”). Nothing was added.`); return 'skipped' }
     if (decision.kind === 'same-name' && batch) { setBusy(false); setNotice(`Skipped “${file.name}”: a different file with this name is already in the workspace. Upload it on its own to replace it.`); return 'skipped' }
@@ -342,9 +342,9 @@ function Workspace() {
       if (e instanceof NeedsVisionError) {
         try {
           const mime = visionMimeFor(file.name)
-          if (!mime) throw new Error('This file type cannot be read with AI.')
-          if (file.size > VISION_MAX_BYTES) throw new Error('Scanned and image files must be 10 MB or smaller for AI reading.')
-          setNotice(`Reading “${file.name}” with AI (scanned/image text)…`)
+          if (!mime) throw new Error('We can’t read this kind of file.')
+          if (file.size > VISION_MAX_BYTES) throw new Error('Scanned files and images must be 10 MB or smaller.')
+          setNotice(`Reading the text in “${file.name}”…`)
           const r = await visionFn({ data: { mime, data: await toBase64(file) } })
           if (r.error) throw new Error(r.error)
           extracted = { ...finalize(`${VISION_LABEL}
@@ -474,7 +474,7 @@ ${r.text}`), aiRead: true }
   const importWithFolders = async (files: File[]) => { await uploadFiles(files, await folderTargets(files)) }
   const uploadFolder = async (picked: File[]) => {
     const usable = picked.filter(f => !f.name.startsWith('.') && isSupported(f.name))
-    if (!usable.length) { setNotice('No supported files were found in that folder.'); return }
+    if (!usable.length) { setNotice('There are no files we can read in that folder.'); return }
     await importWithFolders(usable)
   }
   // Drag-and-drop: dropping files on the chat or the sources panel uses the same multi-file upload path.
@@ -539,7 +539,7 @@ ${r.text}`), aiRead: true }
 
   const connectionsApi = useMemo(() => supabaseConnections(activeWorkspace), [activeWorkspace])
 
-  const statusLine = dataLoading ? 'Loading your workspace…' : workspaces.length > 0 ? `Answering from “${workspaces.find(w => w.id === activeWorkspace)?.name ?? 'Personal'}” sources.` : 'Create a workspace to bring your team’s sources together.'
+  const statusLine = dataLoading ? 'Loading your workspace…' : workspaces.length > 0 ? `Answering from “${workspaces.find(w => w.id === activeWorkspace)?.name ?? 'Personal'}” sources.` : 'Create a workspace to bring your team’s files together.'
   const isLink = (t: string) => t === 'link' || t === 'url'
   const listLoading = dataLoading || (!!activeWorkspace && loadedFor !== activeWorkspace)
   const sourcesPanel = <aside className="ax-glass ax-sources" data-dragging={dragging} aria-label="Sources" {...dropProps}>
@@ -552,7 +552,7 @@ ${r.text}`), aiRead: true }
           <button type="button" role="menuitem" title="Accepts PDF, DOCX, PPTX, XLSX, CSV, JSON, VTT, MD, TXT and images" onClick={() => { setMenu(null); openUpload() }}><FilePlus2 size={15} aria-hidden="true" /> Upload file<span className="lp-mono">from your computer</span></button>
           <button type="button" role="menuitem" title="Uploads every supported file inside the folder, including subfolders" onClick={() => { setMenu(null); openUploadFolder() }}><FolderUp size={15} aria-hidden="true" /> Upload folder<span className="lp-mono">all files inside</span></button>
           <button type="button" role="menuitem" onClick={() => { setMenu(null); setLinkOpen(true) }}><Link2 size={15} aria-hidden="true" /> Add link<span className="lp-mono">web page</span></button>
-          <button type="button" role="menuitem" onClick={() => { setMenu(null); setConnectOpen(true) }}><Users size={15} aria-hidden="true" /> Connectors<span className="lp-mono">Drive, Teams, Slack…</span></button>
+          <button type="button" role="menuitem" onClick={() => { setMenu(null); setConnectOpen(true) }}><Users size={15} aria-hidden="true" /> Add from your apps<span className="lp-mono">Drive, Gmail, Slack, Teams, Jira</span></button>
         </div>}
       </div>}
       {canEdit && linkOpen && <form className="ax-inline" onSubmit={e => { e.preventDefault(); void addLink() }}>
@@ -604,7 +604,7 @@ ${r.text}`), aiRead: true }
                 <p className="lp-mono ax-src-meta">{isLink(src.source_type) ? 'Link' : 'File'} · {ind.label}</p>
                 {src.status === 'ready'
                   ? <SourceEngineering readOnly={!canEdit} sourceId={src.id} status={src.engineering_analysis_status} summary={src.engineering_summary} busy={analyzing === src.id} onReanalyze={() => void analyze(src.id)} defaultOpen />
-                  : <p className={`ax-note${isLink(src.source_type) && src.status !== 'error' && src.status !== 'ready' ? ' ax-busy' : ''}`}>{isLink(src.source_type) ? (src.status === 'error' ? 'Could not read this page. Try “Re-fetch page” from the ⋯ menu, or save it as a PDF and upload that.' : 'Reading the page…') : 'Engineering analysis is available once the source has readable text.'}</p>}
+                  : <p className={`ax-note${isLink(src.source_type) && src.status !== 'error' && src.status !== 'ready' ? ' ax-busy' : ''}`}>{isLink(src.source_type) ? (src.status === 'error' ? 'Could not read this page. Try “Re-fetch page” from the ⋯ menu, or save it as a PDF and upload that.' : 'Reading the page…') : 'We can check this for conflicts once it has readable text.'}</p>}
               </div>}
             </li>
           })
@@ -653,7 +653,7 @@ ${r.text}`), aiRead: true }
             <h1>Ask what your team knows.</h1>
             <p>Ask across every source in this workspace. Answers cite what they used.</p>
             {!listLoading && sources.length === 0 && activeWorkspace && canEdit && <ol className="ax-onboard" aria-label="Getting started">
-              <li><b>Add sources</b><span>Upload PDFs, decks, spreadsheets, notes or exports, or add a link.</span><span className="ax-onboard-actions"><button type="button" className="ax-wide" onClick={openUpload}><FilePlus2 size={15} aria-hidden="true" /> Upload files</button><button type="button" className="ax-wide" onClick={openLink}><Link2 size={15} aria-hidden="true" /> Add a link</button></span></li>
+              <li><b>Add your files</b><span>Upload PDFs, decks, spreadsheets, notes or exports, or add a link.</span><span className="ax-onboard-actions"><button type="button" className="ax-wide" onClick={openUpload}><FilePlus2 size={15} aria-hidden="true" /> Upload files</button><button type="button" className="ax-wide" onClick={openLink}><Link2 size={15} aria-hidden="true" /> Add a link</button></span></li>
               <li><b>Ask</b><span>Ask a question. Answers cite the sources they used.</span></li>
               <li><b>Check Radar</b><span>Review conflicts Footprint finds between your documents.</span></li>
             </ol>}

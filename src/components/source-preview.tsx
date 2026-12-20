@@ -101,7 +101,7 @@ export function SourcePreview({ sourceId, highlight, onClose }: { sourceId: stri
       <div className="ax-preview-body" ref={bodyRef}>
         {loading && <div role="status" className="ax-reading"><p>Opening the text…</p><Lines widths={['94%', '88%', '96%', '72%', '90%', '60%']} /></div>}
         {error && <p role="alert" className="ax-note">{error}</p>}
-        {row && !text && <p className="ax-note">{row.source_type === 'link' && row.status !== 'ready' ? 'The page has not been read yet, or it could not be read.' : 'No text was extracted from this source.'}</p>}
+        {row && !text && <p className="ax-note">{row.source_type === 'link' && row.status !== 'ready' ? 'The page has not been read yet, or it could not be read.' : 'We couldn’t find any text in this file.'}</p>}
         {row?.engineering_summary && <p className="ax-preview-summary"><b>Summary</b> {row.engineering_summary}</p>}
         {sections.map((s, i) => <section key={i} className="ax-preview-section">
           {s.label && <p className="ax-preview-label lp-mono">{s.label}</p>}

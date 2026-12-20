@@ -90,13 +90,12 @@ export function ConnectSources({ onClose, api = notWiredApi, onImport, returned 
   return createPortal(<div className="sh-scrim" onMouseDown={e => { if (e.target === e.currentTarget) onClose() }}>
     <div className="sh-card" role="dialog" aria-modal="true" aria-labelledby="cs-title" style={{ width: 'min(640px, 100%)' }}>
       <header className="sh-head">
-        <h2 id="cs-title">Connectors</h2>
+        <h2 id="cs-title">Add from your apps</h2>
         <button type="button" className="sh-x" aria-label="Close" onClick={onClose}><X size={16} aria-hidden="true" /></button>
       </header>
 
       {returned?.failed && <p role="alert" className="sh-error">{failText(returned.failed)}</p>}
       {progress && <p role="status" className="sh-note"><b>{progress}</b></p>}
-      <h3>Connectors</h3>
       <div className="cs-cards">
         {CONNECTORS.map(c => {
           const mine = connections.filter(x => x.provider === providerOf(c.id))

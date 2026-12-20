@@ -39,8 +39,8 @@ export function RadarInsights({ alerts, claims, sources, changes, onOpenSource }
       </details>
     </section>
     {register.length > 0 && <section className="radar-insight" aria-label="Sources and currency">
-      <details open><summary className="radar-insight-sum"><h2 className="font-heading text-h2">Sources and currency</h2></summary>
-      <p className="text-sm text-muted-foreground">Where each design fact comes from, which version Footprint has, and where an older source is part of an open conflict.</p>
+      <details open><summary className="radar-insight-sum"><h2 className="font-heading text-h2">Which files are up to date</h2></summary>
+      <p className="text-sm text-muted-foreground">Where each fact comes from, which version we have, and where an older file is part of an open conflict.</p>
       <div className="radar-register" role="table" aria-label="Sources and currency">
         <div className="radar-register-row radar-register-head lp-mono" role="row"><span role="columnheader">Source</span><span role="columnheader">Version</span><span role="columnheader">Last updated</span><span role="columnheader">Open conflicts</span></div>
         {register.map(r => <div key={r.id} className="radar-register-row" role="row">
