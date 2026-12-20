@@ -4,9 +4,14 @@ import { ConnectSources } from '@/components/connect-sources'
 
 
 describe('ConnectSources', () => {
-  it('lists every connector as not available when nothing is configured', () => {
+  it('lists every connector as not available when nothing is configured', async () => {
     render(<ConnectSources onClose={() => {}} />)
-    expect(screen.getAllByText('Not available yet')).toHaveLength(5)
+    expect(await screen.findAllByText('Not available yet')).toHaveLength(5)
+  })
+  it('shows loading, not "not available", until the first answer arrives', () => {
+    render(<ConnectSources onClose={() => {}} />)
+    expect(screen.queryByText('Not available yet')).toBeNull()
+    expect(screen.getAllByText('Loading…').length).toBeGreaterThan(0)
   })
 })
 

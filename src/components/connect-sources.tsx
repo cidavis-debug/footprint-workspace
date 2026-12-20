@@ -35,9 +35,10 @@ export function ConnectSources({ onClose, api = notWiredApi, onImport, returned 
   const [configured, setConfigured] = useState<string[]>([])
   const [connections, setConnections] = useState<Connection[]>([])
   const [connErr, setConnErr] = useState('')
+  const [loaded, setLoaded] = useState(false) // until the first answer, show a loading state instead of "not available"
   const [progress, setProgress] = useState('')
   const [imported, setImported] = useState<string[]>([])
-  const loadConnections = () => api.list().then(r => { setConfigured(r.configured); setConnections(r.connections); return r.connections }).catch(() => { setConnErr('Could not load your connections.'); return [] as Connection[] })
+  const loadConnections = () => api.list().then(r => { setConfigured(r.configured); setConnections(r.connections); setLoaded(true); return r.connections }).catch(() => { setConnErr('Could not load your connected apps. Close this and try again.'); setLoaded(true); return [] as Connection[] })
   const autoPicked = useRef(false)
   useEffect(() => {
     void loadConnections().then(list => {
@@ -104,10 +105,11 @@ export function ConnectSources({ onClose, api = notWiredApi, onImport, returned 
             <div className="cs-top">
               {BRAND_ICONS[c.id] && <img src={BRAND_ICONS[c.id]} alt="" width={36} height={36} style={{ flex: 'none', objectFit: 'contain' }} />}
               <span className="sh-who" style={{ flex: 1 }}><b>{c.name}</b><small>{c.brings}</small></span>
-              {!ready && <span className="cs-soon" aria-label={`${c.name}: not available yet`}>Not available yet</span>}
+              {!loaded && <span className="cs-soon" role="status">Loading…</span>}
+              {loaded && !ready && <span className="cs-soon" aria-label={`${c.name}: not available yet`}>Not available yet</span>}
             </div>
-            {ready && mine.length === 0 && <button type="button" className="cs-big" disabled={!!working} aria-label={`Connect ${c.name}`} onClick={() => connect(providerOf(c.id))}>{working === providerOf(c.id) ? 'Opening…' : `Connect ${c.name}`}</button>}
-            {mine.map(x => <div key={x.id} className="cs-acct">
+            {loaded && ready && mine.length === 0 && <button type="button" className="cs-big" disabled={!!working} aria-label={`Connect ${c.name}`} onClick={() => connect(providerOf(c.id))}>{working === providerOf(c.id) ? 'Opening…' : `Connect ${c.name}`}</button>}
+            {loaded && mine.map(x => <div key={x.id} className="cs-acct">
               <p className="cs-status"><span className="cs-dot" aria-hidden="true" />{x.status === 'active' ? 'Connected' : STATUS_LABEL[x.status]} · <b>{x.account}</b>{x.status !== 'active' && <> · <button type="button" className="sh-textbtn" onClick={() => connect(providerOf(c.id))}>Sign in again</button></>}</p>
               {x.provider === 'gmail'
                 ? <button type="button" className="cs-big" disabled={!!working} onClick={() => openGmail(x)}>{working === x.id ? 'Working…' : 'Add emails'}</button>
@@ -115,7 +117,7 @@ export function ConnectSources({ onClose, api = notWiredApi, onImport, returned 
               <p className="cs-meta">{x.files} {x.provider === 'gmail' ? 'email or attachment' : 'file'}{x.files === 1 ? '' : 's'} added{x.lastSync ? ` · last synced ${new Date(x.lastSync).toLocaleString()}` : ''}{x.scope.length ? ` · added: ${x.scope.join(', ')}` : ''}</p>
               <p className="cs-meta">{x.scope.length > 0 && <><button type="button" className="sh-textbtn" disabled={!!working} onClick={() => sync(x)}>{working === x.id ? 'Checking…' : x.provider === 'gmail' ? 'Get new emails' : 'Check for new files'}</button> · </>}<button type="button" className="sh-textbtn" onClick={() => void disconnect(x)}>Disconnect</button></p>
             </div>)}
-            {ready && mine.length > 0 && <p className="cs-meta"><button type="button" className="sh-textbtn" disabled={!!working} aria-label={`Connect ${c.name}`} onClick={() => connect(providerOf(c.id))}>Connect another account</button></p>}
+            {loaded && ready && mine.length > 0 && <p className="cs-meta"><button type="button" className="sh-textbtn" disabled={!!working} aria-label={`Connect ${c.name}`} onClick={() => connect(providerOf(c.id))}>Connect another account</button></p>}
           </section>
         })}
       </div>
