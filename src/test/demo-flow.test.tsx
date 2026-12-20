@@ -286,6 +286,16 @@ describe('app header', () => {
   })
 })
 
+describe('exit demo', () => {
+  it('shows a loading screen the moment Exit demo is clicked', async () => {
+    h.user.current = anonymous
+    render(<AppShell workspaces={[]} value="" onChange={() => {}} mode="ask" email={null} onSignOut={() => {}}>content</AppShell>)
+    fireEvent.click(screen.getByRole('button', { name: 'Exit demo' }))
+    expect(await screen.findByText('Leaving the demo…')).toBeInTheDocument()
+    expect(screen.queryByText('content')).not.toBeInTheDocument()
+  })
+})
+
 describe('walkthrough card placement', () => {
   const card = { width: 340, height: 260 }
   const view = { width: 1440, height: 900 }

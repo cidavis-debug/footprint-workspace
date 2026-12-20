@@ -68,3 +68,23 @@ describe('WorkspaceTree', () => {
     expect(within(container).queryAllByRole('treeitem')).toHaveLength(0)
   })
 })
+
+describe('WorkspaceTree delete', () => {
+  beforeEach(() => { localStorage.clear() })
+  it('asks first, names what goes with it, and only then deletes', async () => {
+    const onDelete = vi.fn(async () => {})
+    render(<WorkspaceTree workspaces={ws} value="e" onChange={() => {}} onDelete={onDelete} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Delete Actuator Program' }))
+    expect(screen.getByRole('alertdialog').textContent).toMatch(/its 3 sub-workspaces/)
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(onDelete).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Delete Actuator Program' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }))
+    await vi.waitFor(() => expect(onDelete).toHaveBeenCalledWith('a'))
+  })
+  it('does not offer delete on shared or view-only workspaces', () => {
+    render(<WorkspaceTree workspaces={[{ id: 'x', name: 'Mine', parent_id: null }, { id: 'z', name: 'Other', parent_id: null }, { id: 'y', name: 'Theirs', parent_id: null, shared: true, role: 'editor' }]} value="x" onChange={() => {}} onDelete={async () => {}} />)
+    expect(screen.queryByRole('button', { name: 'Delete Theirs' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Delete Mine' })).toBeTruthy()
+  })
+})

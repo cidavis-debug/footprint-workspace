@@ -480,6 +480,26 @@ ${r.text}`), aiRead: true }
     return data.id
   }
 
+  /** Deletes a workspace I own with everything in it: stored files first, then the row (sub-workspaces and their data cascade). */
+  const deleteWorkspace = async (id: string) => {
+    if (!user) return
+    const doomed = new Set<string>([id])
+    for (let grew = true; grew;) { grew = false; for (const w of workspaces) if (w.parent_id && doomed.has(w.parent_id) && !doomed.has(w.id)) { doomed.add(w.id); grew = true } }
+    const name = workspaces.find(w => w.id === id)?.name ?? 'Workspace'
+    setBusy(true)
+    try {
+      const { data: srcs } = await supabase.from('sources').select('file_path').in('workspace_id', [...doomed])
+      const paths = (srcs ?? []).flatMap(s => s.file_path ? [s.file_path] : [])
+      if (paths.length) await supabase.storage.from('sources').remove(paths)
+      const { error } = await supabase.from('workspaces').delete().eq('id', id)
+      if (error) { setNotice(`Could not delete “${name}”: ${error.message}`); return }
+      const rest = workspaces.filter(w => !doomed.has(w.id))
+      setWorkspaces(rest)
+      if (doomed.has(activeWorkspace)) setActiveWorkspace(rest.find(w => !w.parent_id)?.id ?? '')
+      setNotice(`Deleted “${name}”.`)
+    } finally { setBusy(false) }
+  }
+
   const statusLine = dataLoading ? 'Loading your workspace…' : workspaces.length > 0 ? `Answering from “${workspaces.find(w => w.id === activeWorkspace)?.name ?? 'Personal'}” sources.` : 'Create a workspace to bring your team’s sources together.'
   const isLink = (t: string) => t === 'link' || t === 'url'
   const listLoading = dataLoading || (!!activeWorkspace && loadedFor !== activeWorkspace)
@@ -567,7 +587,7 @@ ${r.text}`), aiRead: true }
     </details>}
   </aside>
 
-  return <AppShell workspaces={withAccess(workspaces, access)} value={activeWorkspace} onChange={setActiveWorkspace} onCreate={createWorkspace} busy={busy} mode="ask" email={user.email ?? null} loading={dataLoading} onSources={() => setSourcesOpen(o => !o)} onSignOut={signOut} right={sourcesPanel} rightOpen={sourcesOpen} onRightClose={() => setSourcesOpen(false)} rightCollapsed={rightCollapsed} onToggleRight={() => setRightCollapsed(c => !c)}>
+  return <AppShell workspaces={withAccess(workspaces, access)} value={activeWorkspace} onChange={setActiveWorkspace} onCreate={createWorkspace} onDelete={deleteWorkspace} busy={busy} mode="ask" email={user.email ?? null} loading={dataLoading} onSources={() => setSourcesOpen(o => !o)} onSignOut={signOut} right={sourcesPanel} rightOpen={sourcesOpen} onRightClose={() => setSourcesOpen(false)} rightCollapsed={rightCollapsed} onToggleRight={() => setRightCollapsed(c => !c)}>
     <main className="ax-chat" ref={mainRef} data-dragging={dragging} {...dropProps}>
       {dragging && canEdit && <div className="ax-dropzone" aria-hidden="true"><span>Drop files to add them to this workspace</span></div>}
       <div className="ax-chat-bar">

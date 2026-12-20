@@ -443,6 +443,7 @@ button.ax-ws-chev:hover { background: rgba(18, 21, 27, .07); color: var(--ink); 
 .ax-collapse { display: grid; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows .26s cubic-bezier(.3, .8, .2, 1), opacity .2s ease; }
 .ax-collapse[data-open="true"] { grid-template-rows: 1fr; opacity: 1; }
 .ax-collapse > .ax-subs { min-height: 0; overflow: hidden; }
+.ax-ws-del:hover { color: #b3261e; }
 .ax-newform-nested { margin-left: 22px; }
 
 /* ===== Empty chat: centred in the available workspace; the composer stays docked below ===== */
