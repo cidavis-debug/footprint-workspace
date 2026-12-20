@@ -18,7 +18,7 @@ const configuredProviders = () => {
   return l.includes('google') && !l.includes('gmail') ? [...l, 'gmail'] : l // Gmail uses the same Google client as Drive
 }
 /** Gmail sign-ins are stored as provider google with this suffix on the account label. */
-const GMAIL_TAG = ' · Gmail'
+const GMAIL_TAG = ' Â· Gmail'
 
 export function supabaseConnections(workspaceId: string): ConnectionsApi {
   const sourcesOf = async (connectionId: string): Promise<{ id: string; name: string; kind: string }[]> => {
