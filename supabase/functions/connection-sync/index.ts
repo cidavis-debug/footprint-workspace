@@ -56,6 +56,8 @@ async function syncSource(admin: any, s: any) {
 }
 
 Deno.serve(async (req) => {
+  const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type" };
+  if (req.method === "OPTIONS") return new Response(null, { headers: cors });
   const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
   const body = await req.json(), auth = req.headers.get("Authorization") ?? "";
   const service = auth === `Bearer ${Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")}`;
@@ -66,7 +68,7 @@ Deno.serve(async (req) => {
   } else {
     const user = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_ANON_KEY")!, { global: { headers: { Authorization: auth } } });
     const { data } = await user.from("connection_sources").select("*, connections(id, provider, workspace_id, status)").eq("id", body.source_id).single(); // RLS: owner only
-    if (!data) return new Response("not found", { status: 404 });
+    if (!data) return new Response("not found", { status: 404, headers: cors });
     sources = [data];
   }
   const out: Record<string, unknown> = {};
@@ -74,5 +76,5 @@ Deno.serve(async (req) => {
     try { out[s.id] = await syncSource(admin, s); }
     catch (e) { await admin.from("connection_sources").update({ last_error: String(e).slice(0, 300) }).eq("id", s.id); out[s.id] = { error: String(e).slice(0, 200) }; }
   }
-  return Response.json(body.source_id ? out[body.source_id] : out);
+  return Response.json(body.source_id ? out[body.source_id] : out, { headers: cors });
 });
