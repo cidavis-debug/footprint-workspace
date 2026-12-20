@@ -125,7 +125,7 @@ export function ConnectSources({ workspaces, rootId, createFolder, onClose, api 
           const mine = connections.filter(x => x.provider === providerOf(c.id))
           const ready = configured.includes(providerOf(c.id))
           return <li key={c.id}>
-            {BRAND_ICONS[c.id] && <svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true" style={{ flex: 'none', marginRight: 10 }}><path d={BRAND_ICONS[c.id].path} fill={BRAND_ICONS[c.id].color} /></svg>}
+            {BRAND_ICONS[c.id] && <img src={BRAND_ICONS[c.id]} alt="" width={28} height={28} style={{ flex: 'none', marginRight: 10, objectFit: 'contain' }} />}
             <span className="sh-who" style={{ flex: 1 }}><b>{c.name}</b><small>{c.brings}</small></span>
             {ready
               ? <button type="button" className="sh-linkbtn" disabled={!!working} aria-label={`Connect ${c.name}`} onClick={() => connect(providerOf(c.id))}>{working === providerOf(c.id) ? 'Opening…' : mine.length ? 'Add another account' : 'Connect'}</button>
