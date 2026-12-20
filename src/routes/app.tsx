@@ -552,7 +552,7 @@ ${r.text}`), aiRead: true }
       <label className="ax-search"><Search size={15} aria-hidden="true" /><input aria-label="Search sources" placeholder="Search sources" value={search} onChange={e => setSearch(e.target.value)} /></label>
       {canEdit && <div className="ax-menu-wrap">
         <button type="button" className="ax-addsrc ax-menu-trigger" aria-haspopup="menu" aria-expanded={menu === 'add'} onClick={() => setMenu(m => m === 'add' ? null : 'add')} disabled={busy}><Plus size={16} aria-hidden="true" /> Add source</button>
-        {menu === 'add' && <div className="ax-menu" role="menu">
+        {menu === 'add' && <div className="ax-menu ax-menu-fit" role="menu">
           <button type="button" role="menuitem" title="Accepts PDF, DOCX, PPTX, XLSX, CSV, JSON, VTT, MD, TXT and images" onClick={() => { setMenu(null); openUpload() }}><FilePlus2 size={15} aria-hidden="true" /> Upload file<span className="lp-mono">from your computer</span></button>
           <button type="button" role="menuitem" title="Uploads every supported file inside the folder, including subfolders" onClick={() => { setMenu(null); openUploadFolder() }}><FolderUp size={15} aria-hidden="true" /> Upload folder<span className="lp-mono">all files inside</span></button>
           <button type="button" role="menuitem" onClick={() => { setMenu(null); setLinkOpen(true) }}><Link2 size={15} aria-hidden="true" /> Add link<span className="lp-mono">web page</span></button>

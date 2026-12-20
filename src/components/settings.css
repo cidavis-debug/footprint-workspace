@@ -47,3 +47,8 @@
 @media (max-width: 880px) { .ax .ax-profile-btn .ax-avatar { display: grid; } .ax .ax-profile-btn .ax-email { display: none; } .ax-profile-btn { padding: 4px; } }
 .st-panel > .st-btn { align-self: flex-start; }
 .ax-signout { white-space: nowrap; }
+
+/* Add source menu: stays inside the Sources panel; the hint drops under the label instead of running off screen. */
+.ax-menu.ax-menu-fit { left: 0; right: 0; min-width: 0; }
+.ax-menu.ax-menu-fit button { flex-wrap: wrap; row-gap: 2px; white-space: normal; }
+.ax-menu.ax-menu-fit button span { flex-basis: 100%; margin: 0 0 0 25px; font-size: 11px; }
