@@ -1,6 +1,7 @@
 // The provider redirects here (set as the redirect URI). Stores the encrypted token, then sends the user back to the app.
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { exchange, seal } from "../_shared/oauth.ts";
+import * as gmail from "../_shared/gmail.ts";
+import { exchange, GMAIL_TAG, seal } from "../_shared/oauth.ts";
 
 Deno.serve(async (req) => {
   const url = new URL(req.url), back = Deno.env.get("APP_URL")! + "/app?sources=true&connections=open";
@@ -15,7 +16,12 @@ Deno.serve(async (req) => {
     if (st.provider === "google" && !t.account) { // drive.file has no profile scope; Drive's "about" names the account
       try { const r = await fetch("https://www.googleapis.com/drive/v3/about?fields=user(emailAddress)", { headers: { Authorization: `Bearer ${t.access_token}` } }); t.account = (await r.json())?.user?.emailAddress ?? ""; } catch (_) { /* label stays empty */ }
     }
-    const { data: c, error: ce } = await admin.from("connections").insert({ user_id: st.user_id, workspace_id: st.workspace_id, provider: st.provider, account_label: t.account }).select("id").single();
+    let provider = st.provider;
+    if (provider === "gmail") { // same Google client; kept as provider google (the table only allows four providers) and told apart by its label
+      provider = "google";
+      try { t.account = (await gmail.email(t.access_token)) + GMAIL_TAG; } catch (_) { t.account = "Gmail" + GMAIL_TAG; }
+    }
+    const { data: c, error: ce } = await admin.from("connections").insert({ user_id: st.user_id, workspace_id: st.workspace_id, provider, account_label: t.account }).select("id").single();
     if (ce || !c) throw new Error(`save connection: ${ce?.message}`);
     const { error: se } = await admin.from("connection_secrets").insert({ connection_id: c.id, token_enc: await seal(t) });
     if (se) throw new Error(`save token: ${se.message}`);

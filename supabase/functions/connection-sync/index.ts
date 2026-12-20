@@ -3,6 +3,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import * as drive from "../_shared/drive.ts";
 import * as microsoft from "../_shared/microsoft.ts";
+import * as gmail from "../_shared/gmail.ts";
 import * as slack from "../_shared/slack.ts";
 import * as atlassian from "../_shared/atlassian.ts";
 import type { Listing, Remote, Src } from "../_shared/types.ts";
@@ -20,13 +21,13 @@ function tags(name: string, path: string, provider: string): string[] {
     ["design_review", /design.review|\bpdr\b|\bcdr\b|review/], ["meeting_notes", /meeting|minutes|sync.notes|standup|retro/],
     ["test_report", /test.report|test.plan|verification|\bdvt\b|\bevt\b/], ["drawing", /drawing|\bdwg\b|schematic|wiring|harness|pinout/], ["datasheet", /datasheet|data.sheet/]];
   for (const [k, rx] of R) if (rx.test(s)) t.push(k);
-  const kind = { slack: "chat", atlassian: "ticket_or_wiki" }[provider];
+  const kind = { slack: "chat", atlassian: "ticket_or_wiki", gmail: "email" }[provider];
   return [...t, ...(kind ? [kind] : []), `src:${provider}`];
 }
 
 async function syncSource(admin: any, s: any) {
   const t0 = Date.now(), c = s.connections;
-  const P = PROVIDERS[c.provider], src: Src = { ref: s.ref, kind: s.kind, cloud_id: s.cloud_id, cursor: s.cursor };
+  const P = c.provider === "google" && s.kind === "gmail" ? gmail : PROVIDERS[c.provider], src: Src = { ref: s.ref, kind: s.kind, cloud_id: s.cloud_id, cursor: s.cursor };
   const token = await freshToken(admin, c.id, c.provider);
   const { files: remote, full, cursor } = await P.list(token, src);
   const { data: have } = await admin.from("synced_files").select("*").eq("source_id", s.id);
@@ -42,7 +43,7 @@ async function syncSource(admin: any, s: any) {
     const up = await admin.storage.from("connector-files").upload(sp, data, { upsert: true });
     if (up.error) throw up.error;
     await admin.from("synced_files").upsert({ source_id: s.id, remote_id: f.id, name: f.name, path: f.path, url: f.url, version: f.version, sha256: sha, storage_path: sp,
-      readers: f.readers, tags: tags(f.name, f.path, c.provider), removed: false, revisions: rev, updated_at: new Date().toISOString() });
+      readers: f.readers, tags: tags(f.name, f.path, P === gmail ? "gmail" : c.provider), removed: false, revisions: rev, updated_at: new Date().toISOString() });
     (o ? res.changed : res.new).push(f.name);   // an old version stays in Storage so the app can diff v1 vs v2
   }
   if (full && !res.more) {
