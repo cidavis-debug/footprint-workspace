@@ -1,5 +1,6 @@
 import { X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { BRAND_ICONS } from '@/lib/brand-icons'
 import { CONNECTORS } from '@/lib/connectors'
 import { notWiredApi, STATUS_LABEL, type Connection, type ConnectionsApi } from '@/lib/connections'
 import { folderSegments, parseIngest, planFolders, type IngestRecord } from '@/lib/ingest-import'
@@ -124,7 +125,8 @@ export function ConnectSources({ workspaces, rootId, createFolder, onClose, api 
           const mine = connections.filter(x => x.provider === providerOf(c.id))
           const ready = configured.includes(providerOf(c.id))
           return <li key={c.id}>
-            <span className="sh-who"><b>{c.name}</b><small>{c.brings}</small></span>
+            {BRAND_ICONS[c.id] && <svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true" style={{ flex: 'none', marginRight: 10 }}><path d={BRAND_ICONS[c.id].path} fill={BRAND_ICONS[c.id].color} /></svg>}
+            <span className="sh-who" style={{ flex: 1 }}><b>{c.name}</b><small>{c.brings}</small></span>
             {ready
               ? <button type="button" className="sh-linkbtn" disabled={!!working} aria-label={`Connect ${c.name}`} onClick={() => connect(providerOf(c.id))}>{working === providerOf(c.id) ? 'Opening…' : mine.length ? 'Add another account' : 'Connect'}</button>
               : <button type="button" disabled aria-label={`${c.name}: not available yet`}>Not available yet</button>}
