@@ -37,6 +37,7 @@ import { askWithRetry } from '@/lib/ask-retry'
 import { useWorkspaceAccess, withAccess } from '@/lib/sharing'
 import { ShareDialog } from '@/components/share-dialog'
 import { ConnectSources } from '@/components/connect-sources'
+import { supabaseConnections } from '@/lib/connections-api'
 
 type BatchState = 'waiting' | 'working' | 'added' | 'skipped' | 'failed'
 type Workspace = WorkspaceNode
@@ -120,6 +121,8 @@ function Workspace() {
   const canEdit = myRole !== 'viewer'
   const [shareOpen, setShareOpen] = useState(false)
   const [connectOpen, setConnectOpen] = useState(false)
+  // Returning from a provider's consent page lands on /app?connections=open: reopen Connect sources.
+  useEffect(() => { const q = new URLSearchParams(window.location.search); if (q.get('connections') === 'open') { setConnectOpen(true); q.delete('connections'); q.delete('connected'); q.delete('connect'); window.history.replaceState(null, '', `${window.location.pathname}${q.size ? `?${q}` : ''}`) } }, [])
   useEffect(() => { setShareOpen(false); setLinkOpen(false) }, [activeWorkspace])
   const mainRef = useRef<HTMLElement>(null)
   const dockRef = useRef<HTMLDivElement>(null)
@@ -500,6 +503,8 @@ ${r.text}`), aiRead: true }
     } finally { setBusy(false) }
   }
 
+  const connectionsApi = useMemo(() => supabaseConnections(activeWorkspace), [activeWorkspace])
+
   const statusLine = dataLoading ? 'Loading your workspace…' : workspaces.length > 0 ? `Answering from “${workspaces.find(w => w.id === activeWorkspace)?.name ?? 'Personal'}” sources.` : 'Create a workspace to bring your team’s sources together.'
   const isLink = (t: string) => t === 'link' || t === 'url'
   const listLoading = dataLoading || (!!activeWorkspace && loadedFor !== activeWorkspace)
@@ -650,7 +655,7 @@ ${r.text}`), aiRead: true }
     </main>
     <input ref={fileInput} type="file" hidden accept={ACCEPT_ATTR} multiple onChange={e => { const fs = Array.from(e.target.files ?? []); e.target.value = ''; if (fs.length) void uploadFiles(fs) }} />
     <SourcePreview sourceId={previewId} highlight={previewHighlight} onClose={() => { setPreviewId(null); setPreviewHighlight(null) }} />
-    {connectOpen && <ConnectSources workspaces={workspaces} rootId={null} createFolder={createFolder} onClose={() => setConnectOpen(false)} />}
+    {connectOpen && <ConnectSources workspaces={workspaces} rootId={null} createFolder={createFolder} api={connectionsApi} onImport={uploadFiles} onClose={() => setConnectOpen(false)} />}
     {shareOpen && myRole && <ShareDialog workspaceId={activeWorkspace} workspaceName={workspaces.find(w => w.id === activeWorkspace)?.name ?? 'Workspace'} userId={user.id} role={myRole} onClose={closeShare} onLeft={() => window.location.assign('/app')} />}
     <SourceEvidenceDrawer source={evidence?.source ?? null} claims={evidence?.claims ?? []} quote={evidence?.quote} location={evidence?.location ?? null} passage={evidence?.passage ?? null} onViewFull={(id, h) => { setEvidence(null); setPreviewHighlight(h); setPreviewId(id) }} onClose={() => setEvidence(null)} />
   </AppShell>

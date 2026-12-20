@@ -34,3 +34,6 @@
 .ax-chat-bar .ax-chat-tool { white-space: nowrap; }
 
 .sh-linkbtn { display: inline-flex; align-items: center; height: 36px; padding: 0 12px; border-radius: 10px; background: #12151b; color: #fff; font-size: 13px; text-decoration: none; }
+.sh-card .sh-textbtn { all: unset; cursor: pointer; text-decoration: underline; }
+.sh-card .sh-textbtn:disabled { opacity: .5; cursor: default; }
+.sh-card button.sh-linkbtn { background: #12151b; border-color: #12151b; color: #fff; }

@@ -1,0 +1,73 @@
+import { supabase } from '@/integrations/supabase/client'
+import type { Connection, ConnectionsApi, ConnectionStatus } from '@/lib/connections'
+import { pickDriveFolders } from '@/lib/drive-picker'
+
+// The connector tables arrive with the connections migration, after the generated types were last built.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const db = supabase as any
+
+const invoke = async <T,>(fn: string, body: unknown): Promise<T> => {
+  const { data, error } = await supabase.functions.invoke(fn, { body: body as Record<string, unknown> })
+  if (error) throw new Error(error.message)
+  return data as T
+}
+
+/** Providers whose credentials the server holds; set VITE_CONNECTORS (e.g. "google") when a provider is set up. */
+const configuredProviders = () => String(import.meta.env['VITE_CONNECTORS'] ?? '').split(',').map(s => s.trim()).filter(Boolean)
+
+export function supabaseConnections(workspaceId: string): ConnectionsApi {
+  const sourcesOf = async (connectionId: string): Promise<{ id: string }[]> => {
+    const { data } = await db.from('connection_sources').select('id').eq('connection_id', connectionId).eq('enabled', true)
+    return data ?? []
+  }
+  return {
+    async list() {
+      const { data: conns, error } = await db.from('connections').select('id, provider, account_label, status').eq('workspace_id', workspaceId)
+      if (error) return { configured: configuredProviders(), connections: [] }
+      const { data: srcs } = await db.from('connection_sources').select('id, connection_id, name, last_sync_at')
+      const { data: files } = await db.from('synced_files').select('source_id').eq('removed', false)
+      const byConn = (id: string) => (srcs ?? []).filter((s: { connection_id: string }) => s.connection_id === id)
+      const connections: Connection[] = (conns ?? []).map((c: { id: string; provider: string; account_label: string; status: string }) => {
+        const mine = byConn(c.id) as { id: string; name: string; last_sync_at: string | null }[]
+        const ids = new Set(mine.map(m => m.id))
+        const status: ConnectionStatus = c.status === 'needs_reauth' ? 'needs_reauth' : 'active'
+        const last = mine.map(m => m.last_sync_at).filter((x): x is string => !!x).sort().pop() ?? null
+        return { id: c.id, provider: c.provider, account: c.account_label || c.provider, status, scope: mine.map(m => m.name).filter(Boolean), lastSync: last, files: (files ?? []).filter((f: { source_id: string }) => ids.has(f.source_id)).length }
+      })
+      return { configured: configuredProviders(), connections }
+    },
+    async start(provider) { return (await invoke<{ url: string }>('connect-start', { provider, workspace_id: workspaceId })).url },
+    async chooseFolders(connectionId) {
+      const { access_token } = await invoke<{ access_token: string }>('connection-token', { connection_id: connectionId })
+      const picked = await pickDriveFolders(access_token)
+      if (!picked.length) return 0
+      const { error } = await db.from('connection_sources').upsert(picked.map(p => ({ connection_id: connectionId, ref: p.id, name: p.name, kind: '' })), { onConflict: 'connection_id,ref,kind' })
+      if (error) throw new Error(error.message)
+      return picked.length
+    },
+    async syncAndFetch(connectionId) {
+      const sources = await sourcesOf(connectionId)
+      for (const s of sources) {
+        for (let more = true, rounds = 0; more && rounds < 20; rounds++) more = !!(await invoke<{ more?: boolean }>('connection-sync', { source_id: s.id })).more
+      }
+      if (!sources.length) return []
+      const { data: files } = await db.from('synced_files').select('name, storage_path').in('source_id', sources.map(s => s.id)).eq('removed', false)
+      const out: File[] = []
+      for (const f of (files ?? []) as { name: string; storage_path: string }[]) {
+        const { data: blob } = await supabase.storage.from('connector-files').download(f.storage_path)
+        if (blob) out.push(new File([blob], f.name, { type: blob.type }))
+      }
+      return out
+    },
+    async disconnect(id) {
+      const sources = await sourcesOf(id)
+      if (sources.length) {
+        const { data: files } = await db.from('synced_files').select('storage_path').in('source_id', sources.map(s => s.id))
+        const paths = ((files ?? []) as { storage_path: string }[]).map(f => f.storage_path)
+        if (paths.length) await supabase.storage.from('connector-files').remove(paths)
+      }
+      const { error } = await db.from('connections').delete().eq('id', id)
+      if (error) throw new Error(error.message)
+    },
+  }
+}

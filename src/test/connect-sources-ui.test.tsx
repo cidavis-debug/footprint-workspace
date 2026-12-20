@@ -26,13 +26,12 @@ describe('ConnectSources', () => {
 
 describe('ConnectSources connections', () => {
   const api = (over: object = {}) => ({
-    list: async () => ({ configured: ['gdrive'], connections: [{ id: 'c1', provider: 'gdrive', account: 'a@x.com', status: 'needs_reauth' as const, scope: ['Specs'], lastSync: null, files: 3 }] }),
-    startUrl: (p: string) => `/connect/${p}/start`, disconnect: vi.fn(async () => {}), ...over,
+    list: async () => ({ configured: ['google'], connections: [{ id: 'c1', provider: 'google', account: 'a@x.com', status: 'needs_reauth' as const, scope: ['Specs'], lastSync: null, files: 3 }] }),
+    start: async (p: string) => `/connect/${p}/start`, chooseFolders: async () => 0, syncAndFetch: async () => [], disconnect: vi.fn(async () => {}), ...over,
   })
   it('shows Connect only for configured providers and lists connected accounts with status', async () => {
     render(<ConnectSources workspaces={ws} rootId={null} createFolder={async () => null} onClose={() => {}} api={api()} />)
-    const link = await screen.findByRole('link', { name: 'Connect Google Drive' })
-    expect(link.getAttribute('href')).toBe('/connect/gdrive/start')
+    await screen.findByRole('button', { name: 'Connect Google Drive' })
     expect(screen.getAllByText('Not available yet')).toHaveLength(4)
     expect(screen.getByText('a@x.com')).toBeTruthy(); expect(screen.getAllByText(/Sign in again/).length).toBeGreaterThan(0)
   })

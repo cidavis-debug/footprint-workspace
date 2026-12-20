@@ -16,14 +16,20 @@ export type Connection = {
 export type ConnectionsApi = {
   /** Provider ids the server has credentials for, plus the user's existing connections. */
   list(): Promise<{ configured: string[]; connections: Connection[] }>
-  /** Where the browser goes to start sign-in and approval for a provider. */
-  startUrl(provider: string): string
+  /** Starts sign-in and approval for a provider; resolves to the provider's consent page URL. */
+  start(provider: string): Promise<string>
+  /** Lets the user choose what to bring in (Google: the Drive folder picker). Returns how many were added. */
+  chooseFolders(connectionId: string): Promise<number>
+  /** Pulls new and changed files from the connected account and returns them for import. */
+  syncAndFetch(connectionId: string): Promise<File[]>
   disconnect(id: string): Promise<void>
 }
 
 export const notWiredApi: ConnectionsApi = {
   list: async () => ({ configured: [], connections: [] }),
-  startUrl: provider => `/connect/${provider}/start`,
+  start: async () => { throw new Error('Not available yet.') },
+  chooseFolders: async () => 0,
+  syncAndFetch: async () => [],
   disconnect: async () => {},
 }
 

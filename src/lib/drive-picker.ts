@@ -1,0 +1,29 @@
+/** Google Drive folder picker (drive.file scope: Footprint only sees what the user picks). */
+type G = { picker: any } // eslint-disable-line @typescript-eslint/no-explicit-any
+let loading: Promise<G> | null = null
+
+function loadPicker(): Promise<G> {
+  loading ??= new Promise<G>((resolve, reject) => {
+    const done = () => { const w = window as unknown as { gapi: { load: (n: string, cb: () => void) => void }; google: G }; w.gapi.load('picker', () => resolve(w.google)) }
+    if ((window as unknown as { gapi?: unknown }).gapi) return done()
+    const s = document.createElement('script'); s.src = 'https://apis.google.com/js/api.js'; s.async = true
+    s.onload = done; s.onerror = () => { loading = null; reject(new Error('Could not load Google Picker.')) }
+    document.head.appendChild(s)
+  })
+  return loading
+}
+
+export async function pickDriveFolders(accessToken: string): Promise<{ id: string; name: string }[]> {
+  const key = import.meta.env['VITE_GOOGLE_API_KEY'] as string | undefined
+  const appId = import.meta.env['VITE_GOOGLE_APP_ID'] as string | undefined
+  if (!key || !appId) throw new Error('Google Drive is not set up for this site yet.')
+  const g = await loadPicker()
+  return new Promise(resolve => {
+    const view = new g.picker.DocsView(g.picker.ViewId.FOLDERS).setSelectFolderEnabled(true).setIncludeFolders(true)
+    new g.picker.PickerBuilder().addView(view).setOAuthToken(accessToken).setDeveloperKey(key).setAppId(appId).enableFeature(g.picker.Feature.MULTISELECT_ENABLED)
+      .setCallback((r: { action: string; docs?: { id: string; name: string }[] }) => {
+        if (r.action === 'picked') resolve((r.docs ?? []).map(d => ({ id: d.id, name: d.name })))
+        else if (r.action === 'cancel') resolve([])
+      }).build().setVisible(true)
+  })
+}
