@@ -645,7 +645,6 @@ ${r.text}`), aiRead: true }
       <div className="ax-scroll" data-empty={thread.length === 0}>
         <div className="ax-column">
           {thread.length === 0 && <div className="ax-empty-chat">
-            <p className="lp-mono ax-kicker">Ask mode</p>
             <h1>Ask what your team knows.</h1>
             <p>Ask across every source in this workspace. Answers cite what they used.</p>
             {!listLoading && sources.length === 0 && activeWorkspace && canEdit && <ol className="ax-onboard" aria-label="Getting started">
