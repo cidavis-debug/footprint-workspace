@@ -54,7 +54,7 @@ export function ConnectSources({ onClose, api = notWiredApi, onImport, returned 
   const connect = (provider: string) => void run(provider, 'Connecting', async () => { window.location.href = await api.start(provider) })
   const syncNow = async (c: Connection) => {
     setImported([]); setDone('')
-    setProgress('Syncing your files from Google Drive. This can take a minute…')
+    setProgress(`Syncing from ${c.provider === 'gmail' ? 'Gmail' : 'Google Drive'}. This can take a minute…`)
     try {
       const files = await api.syncAndFetch(c.id)
       if (files.length && onImport) { setProgress(`Importing ${files.length} file${files.length === 1 ? '' : 's'} into your workspace…`); await onImport(files) }
@@ -113,7 +113,15 @@ export function ConnectSources({ onClose, api = notWiredApi, onImport, returned 
             {ready && mine.length === 0 && <button type="button" className="cs-big" disabled={!!working} aria-label={`Connect ${c.name}`} onClick={() => connect(providerOf(c.id))}>{working === providerOf(c.id) ? 'Opening…' : `Connect ${c.name}`}</button>}
             {mine.map(x => <div key={x.id} className="cs-acct">
               <p className="cs-status"><span className="cs-dot" aria-hidden="true" />{x.status === 'active' ? 'Connected' : STATUS_LABEL[x.status]} · <b>{x.account}</b>{x.status !== 'active' && <> · <button type="button" className="sh-textbtn" onClick={() => connect(providerOf(c.id))}>Sign in again</button></>}</p>
-              <button type="button" className="cs-big" disabled={!!working} onClick={() => choose(x)}>{working === x.id ? 'Working…' : `Add files from ${c.name}`}</button>
+              {x.provider === 'gmail'
+                ? <button type="button" className="cs-big" disabled={!!working} onClick={() => openGmail(x)}>{working === x.id ? 'Working…' : 'Choose labels or a search'}</button>
+                : <button type="button" className="cs-big" disabled={!!working} onClick={() => choose(x)}>{working === x.id ? 'Working…' : `Add files from ${c.name}`}</button>}
+              {gm?.id === x.id && <div className="cs-gm" role="group" aria-label="Gmail labels and search">
+                <ul className="sh-list" style={{ maxHeight: 180, overflow: 'auto' }}>{gm.labels.map(l => <li key={l.ref}><label className="sh-who" style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
+                  <input type="checkbox" checked={gm.picked.includes(l.ref)} onChange={e => setGm({ ...gm, picked: e.target.checked ? [...gm.picked, l.ref] : gm.picked.filter(r => r !== l.ref) })} /><b>{l.name}</b></label></li>)}</ul>
+                <input type="text" className="cs-q" aria-label="Gmail search" placeholder="Or a Gmail search, e.g. from:supplier has:attachment" value={gm.query} onChange={e => setGm({ ...gm, query: e.target.value })} style={{ width: '100%', margin: '8px 0' }} />
+                <button type="button" className="cs-big" disabled={!!working} onClick={() => importGmail(x)}>Import emails</button>
+              </div>}
               <p className="cs-meta">{x.files} {x.provider === 'gmail' ? 'email/attachment' : 'file'}{x.files === 1 ? '' : 's'} imported{x.lastSync ? ` · last synced ${new Date(x.lastSync).toLocaleString()}` : ''}{x.scope.length ? ` · added: ${x.scope.join(', ')}` : ''}</p>
               <p className="cs-meta">{x.scope.length > 0 && <><button type="button" className="sh-textbtn" disabled={!!working} onClick={() => sync(x)}>{working === x.id ? 'Syncing…' : 'Sync now'}</button> · </>}<button type="button" className="sh-textbtn" onClick={() => void disconnect(x)}>Disconnect</button></p>
             </div>)}
