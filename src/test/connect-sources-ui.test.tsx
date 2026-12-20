@@ -11,7 +11,7 @@ describe('ConnectSources', () => {
     const createFolder = vi.fn(async (name: string) => `id-${name}`)
     render(<ConnectSources workspaces={ws} rootId={null} createFolder={createFolder} onClose={() => {}} />)
     expect(screen.getAllByText('Not available yet')).toHaveLength(5)
-    fireEvent.change(screen.getByLabelText('Ingest output file'), { target: { files: [file([{ name: 'icd.pdf', role: 'icd', suggested_folder: 'Atlas/Controls/Interfaces' }])] } })
+    fireEvent.change(screen.getByLabelText('Organized files (.json)'), { target: { files: [file([{ name: 'icd.pdf', role: 'icd', suggested_folder: 'Atlas/Controls/Interfaces' }])] } })
     await screen.findByText(/2 new folders to create/)
     fireEvent.click(screen.getByRole('button', { name: 'Create suggested folders' }))
     await waitFor(() => expect(screen.getByText('Created 2 folders.')).toBeTruthy())
@@ -19,7 +19,7 @@ describe('ConnectSources', () => {
   })
   it('shows an error for a file that is not ingest output', async () => {
     render(<ConnectSources workspaces={ws} rootId={null} createFolder={async () => null} onClose={() => {}} />)
-    fireEvent.change(screen.getByLabelText('Ingest output file'), { target: { files: [file({ nope: 1 })] } })
+    fireEvent.change(screen.getByLabelText('Organized files (.json)'), { target: { files: [file({ nope: 1 })] } })
     await screen.findByText(/Expected a list of records/)
   })
 })

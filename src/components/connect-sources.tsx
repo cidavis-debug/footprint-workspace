@@ -29,7 +29,7 @@ const FAIL_TEXT: Record<string, string> = {
 }
 const failText = (why: string) => FAIL_TEXT[why] ?? `Google sign-in finished but we could not save the connection (${why}). Click Connect to try again.`
 
-/** Connect sources: the connector list, plus review-and-apply of ingest output (tags and suggested folders). */
+/** Connectors: the connector list, plus review-and-apply of an ingest export (tags and suggested folders). */
 export function ConnectSources({ workspaces, rootId, createFolder, onClose, api = notWiredApi, onImport, returned }: Props) {
   const [working, setWorking] = useState('')
   const [configured, setConfigured] = useState<string[]>([])
@@ -113,7 +113,7 @@ export function ConnectSources({ workspaces, rootId, createFolder, onClose, api 
   return createPortal(<div className="sh-scrim" onMouseDown={e => { if (e.target === e.currentTarget) onClose() }}>
     <div className="sh-card" role="dialog" aria-modal="true" aria-labelledby="cs-title" style={{ width: 'min(640px, 100%)' }}>
       <header className="sh-head">
-        <h2 id="cs-title">Connect sources</h2>
+        <h2 id="cs-title">Connectors</h2>
         <button type="button" className="sh-x" aria-label="Close" onClick={onClose}><X size={16} aria-hidden="true" /></button>
       </header>
 
@@ -143,10 +143,11 @@ export function ConnectSources({ workspaces, rootId, createFolder, onClose, api 
         })}
       </div>
       {connErr && <p role="alert" className="sh-error">{connErr}</p>}
-      <p className="sh-note">Tool not listed yet? Load its ingest output below to bring its files in.</p>
+      <p className="sh-note">Tool not listed yet? You can still bring its files in below.</p>
 
-      <h3>Import ingest output</h3>
-      <input type="file" accept="application/json,.json" aria-label="Ingest output file" onChange={e => void load(e.target.files?.[0])} />
+      <h3>Import organized files</h3>
+      <p className="sh-note">Have a file list exported from Footprint's ingest tool? Load it to create the folders and tags it suggests.</p>
+      <input type="file" accept="application/json,.json" aria-label="Organized files (.json)" onChange={e => void load(e.target.files?.[0])} />
       {note && <p role="status" className="sh-note">{note}</p>}
       {records && plan && <>
         <p className="sh-note">{records.length} file{records.length === 1 ? '' : 's'}{review ? `, ${review} flagged for review` : ''}. {plan.creates.length ? `${plan.creates.length} new folder${plan.creates.length === 1 ? '' : 's'} to create.` : 'All suggested folders already exist.'}</p>
