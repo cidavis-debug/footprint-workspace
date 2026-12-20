@@ -1,19 +1,18 @@
 import { X } from 'lucide-react'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { BRAND_ICONS } from '@/lib/brand-icons'
 import { CONNECTORS } from '@/lib/connectors'
 import { notWiredApi, STATUS_LABEL, type Connection, type ConnectionsApi } from '@/lib/connections'
-import { folderSegments, parseIngest, planFolders, type IngestRecord } from '@/lib/ingest-import'
 import type { WsNode } from '@/lib/workspace-tree'
 import './share-dialog.css'
 
 type Props = {
-  workspaces: WsNode[]
+  workspaces?: WsNode[]
   /** The workspace the import is filed under; null files it at the top level. */
-  rootId: string | null
+  rootId?: string | null
   /** Creates a workspace without switching to it; resolves to its id, or null when it failed. */
-  createFolder: (name: string, parentId: string | null) => Promise<string | null>
+  createFolder?: (name: string, parentId: string | null) => Promise<string | null>
   onClose: () => void
   /** Connector backend; defaults to one that reports nothing configured. */
   api?: ConnectionsApi
@@ -30,7 +29,7 @@ const FAIL_TEXT: Record<string, string> = {
 const failText = (why: string) => FAIL_TEXT[why] ?? `Google sign-in finished but we could not save the connection (${why}). Click Connect to try again.`
 
 /** Connectors: the connector list, plus review-and-apply of an ingest export (tags and suggested folders). */
-export function ConnectSources({ workspaces, rootId, createFolder, onClose, api = notWiredApi, onImport, returned }: Props) {
+export function ConnectSources({ onClose, api = notWiredApi, onImport, returned }: Props) {
   const [working, setWorking] = useState('')
   const [configured, setConfigured] = useState<string[]>([])
   const [connections, setConnections] = useState<Connection[]>([])
@@ -71,9 +70,6 @@ export function ConnectSources({ workspaces, rootId, createFolder, onClose, api 
     if (!window.confirm(`Disconnect ${c.account}? Files already imported stay; nothing new will sync.`)) return
     try { await api.disconnect(c.id); await loadConnections() } catch { setConnErr('Could not disconnect. Try again.') }
   }
-  const [records, setRecords] = useState<IngestRecord[] | null>(null)
-  const [note, setNote] = useState('')
-  const [busy, setBusy] = useState(false)
   const [done, setDone] = useState('')
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
@@ -81,34 +77,6 @@ export function ConnectSources({ workspaces, rootId, createFolder, onClose, api 
     return () => document.removeEventListener('keydown', onKey)
   }, [onClose])
 
-  const plan = useMemo(() => records ? planFolders(workspaces, records, rootId) : null, [records, workspaces, rootId])
-
-  const load = async (file: File | undefined) => {
-    if (!file) return
-    setDone(''); setNote('')
-    const res = parseIngest(await file.text())
-    if (res.error) { setRecords(null); setNote(res.error); return }
-    setRecords(res.records)
-    if (res.skipped) setNote(`${res.skipped} row${res.skipped === 1 ? '' : 's'} without a name ${res.skipped === 1 ? 'was' : 'were'} skipped.`)
-  }
-
-  const apply = async () => {
-    if (!plan || !plan.creates.length) return
-    setBusy(true); setNote('')
-    const ids = new Map<string, string>()
-    let made = 0
-    for (const c of plan.creates) {
-      const parent = c.parentKey ? ids.get(c.parentKey) ?? null : c.parentId
-      if (c.parentKey && !parent) break // a parent failed; do not file its children elsewhere
-      const id = await createFolder(c.name, parent)
-      if (!id) { setNote(`Stopped after ${made} of ${plan.creates.length} folders. The rest were not created.`); break }
-      ids.set(c.key, id); made++
-    }
-    setBusy(false)
-    if (made === plan.creates.length) setDone(`Created ${made} folder${made === 1 ? '' : 's'}.`)
-  }
-
-  const review = records?.filter(r => r.needsReview).length ?? 0
 
   return createPortal(<div className="sh-scrim" onMouseDown={e => { if (e.target === e.currentTarget) onClose() }}>
     <div className="sh-card" role="dialog" aria-modal="true" aria-labelledby="cs-title" style={{ width: 'min(640px, 100%)' }}>
@@ -142,25 +110,6 @@ export function ConnectSources({ workspaces, rootId, createFolder, onClose, api 
         })}
       </div>
       {connErr && <p role="alert" className="sh-error">{connErr}</p>}
-      <p className="sh-note">Tool not listed yet? You can still bring its files in below.</p>
-
-      <h3>Import organized files</h3>
-      <p className="sh-note">Have a file list exported from Footprint's ingest tool? Load it to create the folders and tags it suggests.</p>
-      <input type="file" accept="application/json,.json" aria-label="Organized files (.json)" onChange={e => void load(e.target.files?.[0])} />
-      {note && <p role="status" className="sh-note">{note}</p>}
-      {records && plan && <>
-        <p className="sh-note">{records.length} file{records.length === 1 ? '' : 's'}{review ? `, ${review} flagged for review` : ''}. {plan.creates.length ? `${plan.creates.length} new folder${plan.creates.length === 1 ? '' : 's'} to create.` : 'All suggested folders already exist.'}</p>
-        <ul className="sh-list" aria-label="Files to import">
-          {records.map((r, i) => <li key={`${r.name}-${i}`}>
-            <span className="sh-who"><b>{r.name}</b><small>{[r.role, r.revision && `rev ${r.revision}`, r.status, ...r.tags.slice(0, 4)].filter(Boolean).join(' · ')}</small></span>
-            <span className="sh-role">{folderSegments(r.suggestedFolder).join(' / ') || 'No folder suggested'}{r.needsReview ? ' · review' : ''}</span>
-          </li>)}
-        </ul>
-        <p className="sh-note">This creates the folders in your tree. Files and tags stay where they are until you upload the files themselves.</p>
-        <div className="sh-invite">
-          <button type="button" disabled={busy || !plan.creates.length} onClick={() => void apply()}>{busy ? 'Creating…' : 'Create suggested folders'}</button>
-        </div>
-      </>}
       {done && <p role="status" className="sh-note">{done}</p>}
       {imported.length > 0 && <ul className="sh-list" aria-label="Imported files">{imported.map((n, i) => <li key={`${n}-${i}`}><span className="sh-who"><b>{n}</b></span></li>)}</ul>}
     </div>

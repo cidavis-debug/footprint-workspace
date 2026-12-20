@@ -3,7 +3,7 @@ import { createFileRoute, Navigate } from '@tanstack/react-router'
 import { useServerFn } from '@tanstack/react-start'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Button, Input } from '@/design-system/apple-inspired-bec754'
-import { ArrowUp, ChevronRight, Copy, Ellipsis, Eye, FilePlus2, FileText, History, Link2, Paperclip, Plus, RotateCw, Search, SlidersHorizontal, Sparkles, SquarePen, Square, Trash2, Users, X } from 'lucide-react'
+import { ArrowUp, ChevronRight, Copy, Ellipsis, Eye, FilePlus2, FileText, FolderUp, History, Link2, Paperclip, Plus, RotateCw, Search, SlidersHorizontal, Sparkles, SquarePen, Square, Trash2, Users, X } from 'lucide-react'
 import { entryReady } from '@/components/app/entry'
 import { ChatMarkdown } from '@/components/chat-markdown'
 import { answerToMarkdown } from '@/lib/citation-markers'
@@ -110,6 +110,7 @@ function Workspace() {
   const [bulk, setBulk] = useState('')
   const [alertKey, setAlertKey] = useState(0)
   const fileInput = useRef<HTMLInputElement>(null)
+  const folderInput = useRef<HTMLInputElement>(null)
   const evidenceFn = useServerFn(getRadar)
   const [evidence, setEvidence] = useState<{ source: EngineeringSource; claims: EngineeringClaim[]; quote: string; location: string | null; passage: Passage | null } | null>(null)
   const requestId = useRef(0)
@@ -444,6 +445,15 @@ ${r.text}`), aiRead: true }
   }
 
   const openUpload = () => fileInput.current?.click()
+  const openUploadFolder = () => folderInput.current?.click()
+  /** A chosen folder: every supported file inside it (subfolders included) is uploaded into this workspace. */
+  const uploadFolder = async (picked: File[]) => {
+    const usable = picked.filter(f => !f.name.startsWith('.') && isSupported(f.name))
+    if (!usable.length) { setNotice('No supported files were found in that folder.'); return }
+    const left = picked.length - usable.length
+    if (left > 0) setNotice(`Uploading ${usable.length} file${usable.length === 1 ? '' : 's'}; ${left} unsupported or hidden file${left === 1 ? '' : 's'} left out.`)
+    await uploadFiles(usable)
+  }
   // Drag-and-drop: dropping files on the chat or the sources panel uses the same multi-file upload path.
   const hasFiles = (e: React.DragEvent) => Array.from(e.dataTransfer?.types ?? []).includes('Files')
   const dropProps = {
@@ -517,6 +527,7 @@ ${r.text}`), aiRead: true }
         <button type="button" className="ax-addsrc ax-menu-trigger" aria-haspopup="menu" aria-expanded={menu === 'add'} onClick={() => setMenu(m => m === 'add' ? null : 'add')} disabled={busy}><Plus size={16} aria-hidden="true" /> Add source</button>
         {menu === 'add' && <div className="ax-menu" role="menu">
           <button type="button" role="menuitem" title="Accepts PDF, DOCX, PPTX, XLSX, CSV, JSON, VTT, MD, TXT and images" onClick={() => { setMenu(null); openUpload() }}><FilePlus2 size={15} aria-hidden="true" /> Upload file<span className="lp-mono">from your computer</span></button>
+          <button type="button" role="menuitem" title="Uploads every supported file inside the folder, including subfolders" onClick={() => { setMenu(null); openUploadFolder() }}><FolderUp size={15} aria-hidden="true" /> Upload folder<span className="lp-mono">all files inside</span></button>
           <button type="button" role="menuitem" onClick={() => { setMenu(null); setLinkOpen(true) }}><Link2 size={15} aria-hidden="true" /> Add link<span className="lp-mono">web page</span></button>
           <button type="button" role="menuitem" onClick={() => { setMenu(null); setConnectOpen(true) }}><Users size={15} aria-hidden="true" /> Connectors<span className="lp-mono">Drive, Teams, Slack…</span></button>
         </div>}
@@ -653,6 +664,7 @@ ${r.text}`), aiRead: true }
         </div>
       </div>
     </main>
+    <input ref={folderInput} type="file" hidden multiple aria-label="Upload folder" {...{ webkitdirectory: '' }} onChange={e => { const fs = Array.from(e.target.files ?? []); e.target.value = ''; if (fs.length) void uploadFolder(fs) }} />
     <input ref={fileInput} type="file" hidden accept={ACCEPT_ATTR} multiple onChange={e => { const fs = Array.from(e.target.files ?? []); e.target.value = ''; if (fs.length) void uploadFiles(fs) }} />
     <SourcePreview sourceId={previewId} highlight={previewHighlight} onClose={() => { setPreviewId(null); setPreviewHighlight(null) }} />
     {connectOpen && <ConnectSources workspaces={workspaces} rootId={null} createFolder={createFolder} api={connectionsApi} onImport={uploadFiles} returned={connectReturn} onClose={() => setConnectOpen(false)} />}
