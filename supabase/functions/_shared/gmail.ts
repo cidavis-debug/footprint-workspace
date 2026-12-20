@@ -52,7 +52,7 @@ export async function list(token: string, src: Src): Promise<Listing> {
       let m: any; try { m = await getMsg(token, id); } catch (_) { return; } // deleted since listing
       const date = new Date(Number(m.internalDate)).toISOString().slice(0, 10), subject = slug(header(m, "subject")), url = `https://mail.google.com/mail/u/0/#all/${id}`;
       files.push({ id, name: `${date} ${subject}.md`, path: "", url, version: id, readers: ["mailbox"] });
-      for (const p of attachments(m)) files.push({ id: `${id}:${p.partId}`, name: `${date} ${p.filename}`, path: "attachments", url, version: `${id}:${p.partId}`, readers: ["mailbox"], ref: `${id}|${p.partId}` });
+      if (!src.kind.endsWith("-noatt")) for (const p of attachments(m)) files.push({ id: `${id}:${p.partId}`, name: `${date} ${p.filename}`, path: "attachments", url, version: `${id}:${p.partId}`, readers: ["mailbox"], ref: `${id}|${p.partId}` });
     }));
   }
   return { files, full: false, cursor };

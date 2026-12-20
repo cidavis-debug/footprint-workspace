@@ -24,6 +24,15 @@ describe('GmailPicker', () => {
     fireEvent.click(screen.getByRole('button', { name: /Add 1 email/ }))
     await waitFor(() => expect(onImport).toHaveBeenCalledWith([{ ref: 'msg:m1', name: 'BOM rev C', kind: 'gmail-msg' }]))
   })
+  it('can leave attachments out', async () => {
+    const onImport = vi.fn(async () => {})
+    render(<GmailPicker connection={conn} api={api()} onClose={() => {}} onImport={onImport} />)
+    await screen.findByText('BOM rev C')
+    fireEvent.click(screen.getByLabelText('Include attachments'))
+    fireEvent.click(screen.getAllByRole('checkbox')[1]!)
+    fireEvent.click(screen.getByRole('button', { name: /Add 1 email/ }))
+    await waitFor(() => expect(onImport).toHaveBeenCalledWith([{ ref: 'msg:m1', name: 'BOM rev C', kind: 'gmail-msg-noatt' }]))
+  })
   it('shows an empty state and an error with retry', async () => {
     const a = api({ messages: vi.fn(async () => ({ items: [], next: '' })) })
     const { unmount } = render(<GmailPicker connection={conn} api={a} onClose={() => {}} onImport={async () => {}} />)

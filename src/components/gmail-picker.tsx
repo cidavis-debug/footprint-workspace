@@ -5,7 +5,7 @@ import type { Connection, ConnectionsApi, MailRow } from '@/lib/connections'
 import './gmail-picker.css'
 
 type Label = { ref: string; name: string }
-export type GmailPick = { ref: string; name: string; kind: 'gmail' | 'gmail-msg' }
+export type GmailPick = { ref: string; name: string; kind: 'gmail' | 'gmail-msg' | 'gmail-noatt' | 'gmail-msg-noatt' }
 type Props = { connection: Connection; api: ConnectionsApi; onClose: () => void; onImport: (picks: GmailPick[]) => Promise<void> }
 
 const fromName = (f: string) => f.replace(/<.*$/, '').replace(/"/g, '').trim() || f
@@ -26,6 +26,8 @@ export function GmailPicker({ connection, api, onClose, onImport }: Props) {
   const [err, setErr] = useState('')
   const [picked, setPicked] = useState<Map<string, MailRow>>(new Map())
   const [busy, setBusy] = useState(false)
+  const [withFiles, setWithFiles] = useState(true) // attachments come along unless the user opts out
+  const suffix = withFiles ? '' : '-noatt'
   const req = useRef(0)
 
   useEffect(() => { void api.browse?.(connection.id).then(setLabels).catch(() => { /* the list still works without the sidebar */ }) }, [api, connection.id])
@@ -53,10 +55,10 @@ export function GmailPicker({ connection, api, onClose, onImport }: Props) {
   const allOn = rows.length > 0 && rows.every(m => picked.has(m.id))
   const toggleAll = () => setPicked(p => { const n = new Map(p); rows.forEach(m => allOn ? n.delete(m.id) : n.set(m.id, m)); return n })
   const go = async (picks: GmailPick[]) => { setBusy(true); try { await onImport(picks) } catch (e) { setErr(e instanceof Error ? e.message : 'Could not add the emails. Try again.'); setBusy(false) } }
-  const importPicked = () => void go([...picked.values()].map(m => ({ ref: `msg:${m.id}`, name: m.subject.slice(0, 80), kind: 'gmail-msg' as const })))
+  const importPicked = () => void go([...picked.values()].map(m => ({ ref: `msg:${m.id}`, name: m.subject.slice(0, 80), kind: `gmail-msg${suffix}` as GmailPick['kind'] })))
   const importAll = () => {
     const search = [label ? labelTerm(label) : '', q].filter(Boolean).join(' ')
-    void go(q || !label ? [{ ref: `q:${search || 'in:anywhere'}`, name: label && !q ? label.name : `Search: ${search}`, kind: 'gmail' }] : [{ ref: label.ref, name: label.name, kind: 'gmail' }])
+    void go(q || !label ? [{ ref: `q:${search || 'in:anywhere'}`, name: label && !q ? label.name : `Search: ${search}`, kind: `gmail${suffix}` as GmailPick['kind'] }] : [{ ref: label.ref, name: label.name, kind: `gmail${suffix}` as GmailPick['kind'] }])
   }
   const scope = q ? 'this search' : label ? `"${label.name}"` : 'all mail'
 
@@ -95,6 +97,7 @@ export function GmailPicker({ connection, api, onClose, onImport }: Props) {
         </section>
       </div>
       <footer className="gp-foot">
+        <label className="gp-att"><input type="checkbox" checked={withFiles} onChange={e => setWithFiles(e.target.checked)} /> Include attachments</label>
         <button type="button" className="gp-alt" disabled={busy || loading} onClick={importAll} title="Adds every matching email now and any new ones later">Add all emails in {scope} and keep them up to date</button>
         <button type="button" className="gp-go" disabled={busy || picked.size === 0} onClick={importPicked}>{busy ? 'Adding…' : picked.size ? `Add ${picked.size} email${picked.size === 1 ? '' : 's'}` : 'Add selected emails'}</button>
       </footer>
