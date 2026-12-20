@@ -519,7 +519,6 @@ ${r.text}`), aiRead: true }
           <button type="button" role="menuitem" title="Accepts PDF, DOCX, PPTX, XLSX, CSV, JSON, VTT, MD, TXT and images" onClick={() => { setMenu(null); openUpload() }}><FilePlus2 size={15} aria-hidden="true" /> Upload file<span className="lp-mono">from your computer</span></button>
           <button type="button" role="menuitem" onClick={() => { setMenu(null); setLinkOpen(true) }}><Link2 size={15} aria-hidden="true" /> Add link<span className="lp-mono">web page</span></button>
           <button type="button" role="menuitem" onClick={() => { setMenu(null); setConnectOpen(true) }}><Users size={15} aria-hidden="true" /> Connectors<span className="lp-mono">Drive, Teams, Slack…</span></button>
-          <p className="ax-menu-note" role="note">{AI_NOTICE}</p>
         </div>}
       </div>}
       {canEdit && linkOpen && <form className="ax-inline" onSubmit={e => { e.preventDefault(); void addLink() }}>
