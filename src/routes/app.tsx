@@ -122,7 +122,8 @@ function Workspace() {
   const [shareOpen, setShareOpen] = useState(false)
   const [connectOpen, setConnectOpen] = useState(false)
   // Returning from a provider's consent page lands on /app?connections=open: reopen Connect sources.
-  useEffect(() => { const q = new URLSearchParams(window.location.search); if (q.get('connections') === 'open') { setConnectOpen(true); q.delete('connections'); q.delete('connected'); q.delete('connect'); window.history.replaceState(null, '', `${window.location.pathname}${q.size ? `?${q}` : ''}`) } }, [])
+  const [connectReturn, setConnectReturn] = useState<{ connected?: string; failed?: string } | null>(null)
+  useEffect(() => { const q = new URLSearchParams(window.location.search); if (q.get('connections') === 'open') { setConnectOpen(true); const connected = q.get('connected') ?? undefined, status = q.get('connect'); setConnectReturn(connected ? { connected } : status ? { failed: status === 'failed' ? (q.get('why') || 'failed') : status } : null); q.delete('connections'); q.delete('connected'); q.delete('connect'); q.delete('why'); window.history.replaceState(null, '', `${window.location.pathname}${q.size ? `?${q}` : ''}`) } }, [])
   useEffect(() => { setShareOpen(false); setLinkOpen(false) }, [activeWorkspace])
   const mainRef = useRef<HTMLElement>(null)
   const dockRef = useRef<HTMLDivElement>(null)
@@ -655,7 +656,7 @@ ${r.text}`), aiRead: true }
     </main>
     <input ref={fileInput} type="file" hidden accept={ACCEPT_ATTR} multiple onChange={e => { const fs = Array.from(e.target.files ?? []); e.target.value = ''; if (fs.length) void uploadFiles(fs) }} />
     <SourcePreview sourceId={previewId} highlight={previewHighlight} onClose={() => { setPreviewId(null); setPreviewHighlight(null) }} />
-    {connectOpen && <ConnectSources workspaces={workspaces} rootId={null} createFolder={createFolder} api={connectionsApi} onImport={uploadFiles} onClose={() => setConnectOpen(false)} />}
+    {connectOpen && <ConnectSources workspaces={workspaces} rootId={null} createFolder={createFolder} api={connectionsApi} onImport={uploadFiles} returned={connectReturn} onClose={() => setConnectOpen(false)} />}
     {shareOpen && myRole && <ShareDialog workspaceId={activeWorkspace} workspaceName={workspaces.find(w => w.id === activeWorkspace)?.name ?? 'Workspace'} userId={user.id} role={myRole} onClose={closeShare} onLeft={() => window.location.assign('/app')} />}
     <SourceEvidenceDrawer source={evidence?.source ?? null} claims={evidence?.claims ?? []} quote={evidence?.quote} location={evidence?.location ?? null} passage={evidence?.passage ?? null} onViewFull={(id, h) => { setEvidence(null); setPreviewHighlight(h); setPreviewId(id) }} onClose={() => setEvidence(null)} />
   </AppShell>

@@ -12,8 +12,13 @@ Deno.serve(async (req) => {
   if (!st || Date.now() - Date.parse(st.created_at) > 10 * 60_000) return Response.redirect(`${back}&connect=expired`, 302);
   try {
     const t = await exchange(st.provider, code, st.verifier);
-    const { data: c } = await admin.from("connections").insert({ user_id: st.user_id, workspace_id: st.workspace_id, provider: st.provider, account_label: t.account }).select("id").single();
-    await admin.from("connection_secrets").insert({ connection_id: c!.id, token_enc: await seal(t) });
-    return Response.redirect(`${back}&connected=${c!.id}`, 302);
-  } catch (e) { console.error(e); return Response.redirect(`${back}&connect=failed`, 302); }
+    if (st.provider === "google" && !t.account) { // drive.file has no profile scope; Drive's "about" names the account
+      try { const r = await fetch("https://www.googleapis.com/drive/v3/about?fields=user(emailAddress)", { headers: { Authorization: `Bearer ${t.access_token}` } }); t.account = (await r.json())?.user?.emailAddress ?? ""; } catch (_) { /* label stays empty */ }
+    }
+    const { data: c, error: ce } = await admin.from("connections").insert({ user_id: st.user_id, workspace_id: st.workspace_id, provider: st.provider, account_label: t.account }).select("id").single();
+    if (ce || !c) throw new Error(`save connection: ${ce?.message}`);
+    const { error: se } = await admin.from("connection_secrets").insert({ connection_id: c.id, token_enc: await seal(t) });
+    if (se) throw new Error(`save token: ${se.message}`);
+    return Response.redirect(`${back}&connected=${c.id}`, 302);
+  } catch (e) { console.error(e); return Response.redirect(`${back}&connect=failed&why=${encodeURIComponent(String(e instanceof Error ? e.message : e).slice(0, 120))}`, 302); }
 });

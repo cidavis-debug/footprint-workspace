@@ -1,5 +1,5 @@
 import { X } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { CONNECTORS } from '@/lib/connectors'
 import { notWiredApi, STATUS_LABEL, type Connection, type ConnectionsApi } from '@/lib/connections'
 import { folderSegments, parseIngest, planFolders, type IngestRecord } from '@/lib/ingest-import'
@@ -17,17 +17,33 @@ type Props = {
   api?: ConnectionsApi
   /** Hands files fetched from a connected account to the app's normal upload and analysis. */
   onImport?: (files: File[]) => Promise<void>
+  /** What the provider redirect said when the user came back: a new connection id, or why it failed. */
+  returned?: { connected?: string; failed?: string } | null
 }
 
+const FAIL_TEXT: Record<string, string> = {
+  cancelled: 'Google sign-in was cancelled, so nothing was connected.',
+  expired: 'That sign-in took too long and expired. Click Connect and try again.',
+}
+const failText = (why: string) => FAIL_TEXT[why] ?? `Google sign-in finished but we could not save the connection (${why}). Click Connect to try again.`
+
 /** Connect sources: the connector list, plus review-and-apply of ingest output (tags and suggested folders). */
-export function ConnectSources({ workspaces, rootId, createFolder, onClose, api = notWiredApi, onImport }: Props) {
+export function ConnectSources({ workspaces, rootId, createFolder, onClose, api = notWiredApi, onImport, returned }: Props) {
   const [working, setWorking] = useState('')
   const [configured, setConfigured] = useState<string[]>([])
   const [connections, setConnections] = useState<Connection[]>([])
   const [connErr, setConnErr] = useState('')
-  const loadConnections = () => api.list().then(r => { setConfigured(r.configured); setConnections(r.connections) }).catch(() => setConnErr('Could not load your connections.'))
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => { void loadConnections() }, [])
+  const [progress, setProgress] = useState('')
+  const [imported, setImported] = useState<string[]>([])
+  const loadConnections = () => api.list().then(r => { setConfigured(r.configured); setConnections(r.connections); return r.connections }).catch(() => { setConnErr('Could not load your connections.'); return [] as Connection[] })
+  const autoPicked = useRef(false)
+  useEffect(() => {
+    void loadConnections().then(list => {
+      const fresh = returned?.connected ? list.find(c => c.id === returned.connected) : undefined
+      if (fresh && !fresh.scope.length && !autoPicked.current) { autoPicked.current = true; choose(fresh) } // straight into the folder picker
+    })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
   const run = async (id: string, label: string, work: () => Promise<void>) => {
     setWorking(id); setConnErr('')
     try { await work(); await loadConnections() } catch (e) { setConnErr(e instanceof Error ? e.message : `${label} failed. Try again.`) }
@@ -36,9 +52,16 @@ export function ConnectSources({ workspaces, rootId, createFolder, onClose, api 
   const providerOf = (id: string) => ({ gdrive: 'google', graph: 'microsoft', jira: 'atlassian' } as Record<string, string>)[id] ?? id
   const connect = (provider: string) => void run(provider, 'Connecting', async () => { window.location.href = await api.start(provider) })
   const syncNow = async (c: Connection) => {
-    const files = await api.syncAndFetch(c.id)
-    if (files.length && onImport) await onImport(files)
-    setDone(`Fetched ${files.length} file${files.length === 1 ? '' : 's'} from ${c.account}. Unchanged ones are skipped on import.`)
+    setImported([]); setDone('')
+    setProgress('Syncing your files from Google Drive. This can take a minute…')
+    try {
+      const files = await api.syncAndFetch(c.id)
+      if (files.length && onImport) { setProgress(`Importing ${files.length} file${files.length === 1 ? '' : 's'} into your workspace…`); await onImport(files) }
+      setImported(files.map(f => f.name))
+      setDone(files.length
+        ? `Imported ${files.length} file${files.length === 1 ? '' : 's'} from ${c.account}. They are in your workspace now and tagged as they are analysed. Unchanged files are skipped next time.`
+        : 'No files found in the folders you picked. Choose a folder that has documents in it.')
+    } finally { setProgress('') }
   }
   const choose = (c: Connection) => void run(c.id, 'Choosing folders', async () => { if (await api.chooseFolders(c.id)) await syncNow(c) })
   const sync = (c: Connection) => void run(c.id, 'Sync', () => syncNow(c))
@@ -92,6 +115,9 @@ export function ConnectSources({ workspaces, rootId, createFolder, onClose, api 
         <button type="button" className="sh-x" aria-label="Close" onClick={onClose}><X size={16} aria-hidden="true" /></button>
       </header>
 
+      {returned?.failed && <p role="alert" className="sh-error">{failText(returned.failed)}</p>}
+      {returned?.connected && !progress && !done && <p role="status" className="sh-note"><b>Connected{connections.find(c => c.id === returned.connected)?.account ? ` as ${connections.find(c => c.id === returned.connected)!.account}` : ''}.</b> {connections.find(c => c.id === returned.connected)?.scope.length ? '' : 'Next: pick the folders to import (use “Choose folders to import” below).'}</p>}
+      {progress && <p role="status" className="sh-note"><b>{progress}</b></p>}
       <h3>Connectors</h3>
       <ul className="sh-list">
         {CONNECTORS.map(c => {
@@ -103,7 +129,7 @@ export function ConnectSources({ workspaces, rootId, createFolder, onClose, api 
               ? <button type="button" className="sh-linkbtn" disabled={!!working} aria-label={`Connect ${c.name}`} onClick={() => connect(providerOf(c.id))}>{working === providerOf(c.id) ? 'Opening…' : mine.length ? 'Add another account' : 'Connect'}</button>
               : <button type="button" disabled aria-label={`${c.name}: not available yet`}>Not available yet</button>}
             {mine.map(x => <div key={x.id} className="sh-who" style={{ flexBasis: '100%' }}>
-              <small><b>{x.account}</b> · {STATUS_LABEL[x.status]}{x.status === 'needs_reauth' && <> · <button type="button" className="sh-textbtn" onClick={() => connect(providerOf(c.id))}>Sign in again</button></>} · {x.files} file{x.files === 1 ? '' : 's'}{x.lastSync ? ` · synced ${new Date(x.lastSync).toLocaleString()}` : ''}{x.scope.length ? ` · ${x.scope.join(', ')}` : ''} · <button type="button" className="sh-textbtn" disabled={!!working} onClick={() => choose(x)}>{x.scope.length ? 'Add folders' : 'Choose folders'}</button>{x.scope.length > 0 && <> · <button type="button" className="sh-textbtn" disabled={!!working} onClick={() => sync(x)}>{working === x.id ? 'Syncing…' : 'Sync now'}</button></>} · <button type="button" className="sh-textbtn" onClick={() => void disconnect(x)}>Disconnect</button></small>
+              <small><b>{x.account}</b> · {x.status === 'active' ? 'Connected' : STATUS_LABEL[x.status]}{x.status === 'needs_reauth' && <> · <button type="button" className="sh-textbtn" onClick={() => connect(providerOf(c.id))}>Sign in again</button></>} · {x.files} file{x.files === 1 ? '' : 's'}{x.lastSync ? ` · synced ${new Date(x.lastSync).toLocaleString()}` : ''}{x.scope.length ? ` · ${x.scope.join(', ')}` : ''} · <button type="button" className="sh-textbtn" disabled={!!working} onClick={() => choose(x)}>{x.scope.length ? 'Add folders' : <b>Choose folders to import</b>}</button>{x.scope.length > 0 && <> · <button type="button" className="sh-textbtn" disabled={!!working} onClick={() => sync(x)}>{working === x.id ? 'Syncing…' : 'Sync now'}</button></>} · <button type="button" className="sh-textbtn" onClick={() => void disconnect(x)}>Disconnect</button></small>
             </div>)}
           </li>
         })}
@@ -128,6 +154,7 @@ export function ConnectSources({ workspaces, rootId, createFolder, onClose, api 
         </div>
       </>}
       {done && <p role="status" className="sh-note">{done}</p>}
+      {imported.length > 0 && <ul className="sh-list" aria-label="Imported files">{imported.map((n, i) => <li key={`${n}-${i}`}><span className="sh-who"><b>{n}</b></span></li>)}</ul>}
     </div>
   </div>
 }

@@ -41,4 +41,16 @@ describe('ConnectSources connections', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Disconnect' }))
     await waitFor(() => expect(a.disconnect).toHaveBeenCalledWith('c1'))
   })
+  it('on return from Google opens the folder picker, then syncs and lists the imported files', async () => {
+    const chooseFolders = vi.fn(async () => 1), syncAndFetch = vi.fn(async () => [new File(['x'], 'spec.pdf')]), onImport = vi.fn(async () => {})
+    const a = api({ list: async () => ({ configured: ['google'], connections: [{ id: 'c9', provider: 'google', account: 'me@x.com', status: 'active' as const, scope: [], lastSync: null, files: 0 }] }), chooseFolders, syncAndFetch })
+    render(<ConnectSources workspaces={ws} rootId={null} createFolder={async () => null} onClose={() => {}} api={a} onImport={onImport} returned={{ connected: 'c9' }} />)
+    await waitFor(() => expect(chooseFolders).toHaveBeenCalledWith('c9'))
+    await screen.findByText(/Imported 1 file from me@x.com/)
+    expect(onImport).toHaveBeenCalled(); expect(screen.getByText('spec.pdf')).toBeTruthy()
+  })
+  it('explains a failed return in plain words', async () => {
+    render(<ConnectSources workspaces={ws} rootId={null} createFolder={async () => null} onClose={() => {}} api={api()} returned={{ failed: 'expired' }} />)
+    await screen.findByText(/took too long/)
+  })
 })
