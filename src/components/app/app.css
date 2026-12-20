@@ -264,6 +264,8 @@
 @media (min-width: 881px) {
   .ax { --cl: 266px; --cr: 334px; column-gap: 0; grid-template-columns: var(--cl) minmax(0, 1fr) var(--cr); transition: grid-template-columns .5s cubic-bezier(.3, .8, .2, 1); }
   .ax.ax-no-right { --cr: 0px; }
+  /* Same Workspaces width on every page, with or without the Files panel. */
+  .ax.ax-no-right { grid-template-columns: var(--cl) minmax(0, 1fr) var(--cr); }
   .ax[data-lc="true"] { --cl: 0px; }
   .ax[data-rc="true"] { --cr: 0px; }
   .ax-left { margin-right: 22px; } .ax-right { margin-left: 22px; }
