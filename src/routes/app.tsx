@@ -23,6 +23,7 @@ import { EngineeringAlerts, SourceEngineering } from '@/components/engineering-c
 import { pageHead } from '@/components/page-head'
 import { type WorkspaceNode } from '@/components/workspace-picker'
 import { AppShell } from '@/components/app-shell'
+import { readSettings, shouldSend, useSettings } from '@/lib/settings'
 import { useAuth } from '@/hooks/use-auth'
 import { supabase } from '@/integrations/supabase/client'
 import { SourceEvidenceDrawer } from '@/components/source-evidence-drawer'
@@ -56,7 +57,9 @@ function Workspace() {
   const { workspace: requestedWorkspace, sources: requestedSources, ask: requestedAsk } = Route.useSearch()
   const { user, loading, signOut } = useAuth()
   const [sourcesOpen, setSourcesOpen] = useState(false)
-  const [rightCollapsed, setRightCollapsed] = useState(false)
+  const [prefs] = useSettings(user?.id)
+  const [rightCollapsed, setRightCollapsed] = useState(() => readSettings(user?.id).hideSources)
+  const prefsRef = useRef(prefs); prefsRef.current = prefs
   const [menu, setMenu] = useState<string | null>(null)
   const [expanded, setExpanded] = useState<string | null>(null)
   useEffect(() => { if (requestedSources) { setSourcesOpen(true); setRightCollapsed(false) } }, [requestedSources])
@@ -174,7 +177,8 @@ function Workspace() {
       if (cancelled) return
       const list = ws ?? []
       setWorkspaces(list)
-      const first = list[0]?.id ?? ''
+      const preferred = list.find(w => w.id === prefsRef.current.defaultWorkspace)?.id
+      const first = preferred ?? list[0]?.id ?? ''
       setActiveWorkspace(current => list.some(w => w.id === requestedWorkspace) ? requestedWorkspace ?? first : current || first)
       setDataLoading(false)
     })()
@@ -693,7 +697,7 @@ ${r.text}`), aiRead: true }
         <div className="ax-column">
           <PromptBar prefill={prefill} onSend={q => void ask(q)} {...(canEdit ? { onUpload: openUpload, onAddLink: openLink } : {})} asking={asking} onStop={stop} placeholder={asking ? 'Thinking…' : 'Ask your engineering sources…'} />
           <p className="ax-hint lp-mono ax-ai-notice">{AI_NOTICE}</p>
-          <p className="ax-hint lp-mono">{statusLine} <span>Shift + Enter for new line</span></p>
+          <p className="ax-hint lp-mono">{statusLine} <span>{prefs.sendWith === 'enter' ? 'Shift + Enter for new line' : 'Ctrl or Cmd + Enter to send'}</span></p>
         </div>
       </div>
     </main>
@@ -718,6 +722,8 @@ async function toBase64(file: File): Promise<string> {
 }
 
 function PromptBar({ prefill, onSend, onUpload, onAddLink, asking, onStop, placeholder }: { prefill: { text: string; n: number } | null; onSend: (q: string) => void; /** Left out for view-only members. */ onUpload?: () => void; onAddLink?: () => void; asking: boolean; onStop: () => void; placeholder: string }) {
+  const { user } = useAuth()
+  const [{ sendWith }] = useSettings(user?.id)
   const [value, setValue] = useState('')
   const area = useRef<HTMLTextAreaElement>(null)
   useEffect(() => { if (prefill) { setValue(prefill.text); area.current?.focus() } }, [prefill])
@@ -726,7 +732,7 @@ function PromptBar({ prefill, onSend, onUpload, onAddLink, asking, onStop, place
   return <form className="ax-composer" onSubmit={e => { e.preventDefault(); submit() }}>
     {onUpload && <button type="button" className="ax-iconbtn" aria-label="Upload a file" title="Upload a file" onClick={onUpload}><Paperclip size={18} aria-hidden="true" /></button>}
     {onAddLink && <button type="button" className="ax-iconbtn ax-link-btn" aria-label="Add a link" title="Add a link" onClick={onAddLink}><Link2 size={18} aria-hidden="true" /></button>}
-    <textarea ref={area} rows={1} aria-label="Ask your workspace" placeholder={placeholder} value={value} disabled={asking} onChange={e => setValue(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); submit() } }} />
+    <textarea ref={area} rows={1} aria-label="Ask your workspace" placeholder={placeholder} value={value} disabled={asking} onChange={e => setValue(e.target.value)} onKeyDown={e => { if (shouldSend(sendWith, e) && !e.nativeEvent.isComposing) { e.preventDefault(); submit() } }} />
     {asking
       ? <button type="button" className="ax-send ax-stop" aria-label="Stop generating" title="Stop generating" onClick={onStop}><Square size={14} fill="currentColor" aria-hidden="true" /></button>
       : <button type="submit" className="ax-send" aria-label="Send question" title="Send question" disabled={!value.trim()}><ArrowUp size={18} aria-hidden="true" /></button>}
