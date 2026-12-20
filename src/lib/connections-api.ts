@@ -13,7 +13,12 @@ const invoke = async <T,>(fn: string, body: unknown): Promise<T> => {
 }
 
 /** Providers whose credentials the server holds; set VITE_CONNECTORS (e.g. "google") when a provider is set up. */
-const configuredProviders = () => String(import.meta.env['VITE_CONNECTORS'] ?? 'google').split(',').map(s => s.trim()).filter(Boolean)
+const configuredProviders = () => {
+  const l = String(import.meta.env['VITE_CONNECTORS'] ?? 'google').split(',').map(s => s.trim()).filter(Boolean)
+  return l.includes('google') && !l.includes('gmail') ? [...l, 'gmail'] : l // Gmail uses the same Google client as Drive
+}
+/** Gmail sign-ins are stored as provider google with this suffix on the account label. */
+const GMAIL_TAG = ' · Gmail'
 
 export function supabaseConnections(workspaceId: string): ConnectionsApi {
   const sourcesOf = async (connectionId: string): Promise<{ id: string; name: string; kind: string }[]> => {
@@ -32,11 +37,19 @@ export function supabaseConnections(workspaceId: string): ConnectionsApi {
         const ids = new Set(mine.map(m => m.id))
         const status: ConnectionStatus = c.status === 'needs_reauth' ? 'needs_reauth' : 'active'
         const last = mine.map(m => m.last_sync_at).filter((x): x is string => !!x).sort().pop() ?? null
-        return { id: c.id, provider: c.provider, account: c.account_label || c.provider, status, scope: mine.map(m => m.name).filter(Boolean), lastSync: last, files: (files ?? []).filter((f: { source_id: string }) => ids.has(f.source_id)).length }
+        const gm = c.provider === 'google' && c.account_label.endsWith(GMAIL_TAG)
+        return { id: c.id, provider: gm ? 'gmail' : c.provider, account: (gm ? c.account_label.slice(0, -GMAIL_TAG.length) : c.account_label) || c.provider, status, scope: mine.map(m => m.name).filter(Boolean), lastSync: last, files: (files ?? []).filter((f: { source_id: string }) => ids.has(f.source_id)).length }
       })
       return { configured: configuredProviders(), connections }
     },
     async start(provider) { return (await invoke<{ url: string }>('connect-start', { provider, workspace_id: workspaceId })).url },
+    async browse(connectionId) { return invoke<{ ref: string; name: string }[]>('connection-browse', { connection_id: connectionId }) },
+    async addSources(connectionId, items) {
+      if (!items.length) return 0
+      const { error } = await db.from('connection_sources').upsert(items.map(p => ({ connection_id: connectionId, ref: p.ref, name: p.name, kind: 'gmail' })), { onConflict: 'connection_id,ref,kind' })
+      if (error) throw new Error(error.message)
+      return items.length
+    },
     async chooseFolders(connectionId) {
       const { access_token } = await invoke<{ access_token: string }>('connection-token', { connection_id: connectionId })
       const picked = await pickDriveFolders(access_token)

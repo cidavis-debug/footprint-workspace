@@ -483,3 +483,12 @@ button.ax-ws-chev:hover { background: rgba(18, 21, 27, .07); color: var(--ink); 
 .ax-claim-line[aria-expanded="true"] .ax-claim-chev { transform: rotate(90deg); }
 .ax-claim-line:hover .ax-claim-chev { color: var(--ink); }
 .ax-claim-detail { margin: 4px 0 2px 2px; padding-left: 8px; border-left: 2px solid var(--hair); display: grid; gap: 4px; }
+
+.ax-toasts { position: fixed; bottom: 24px; left: 24px; z-index: 70; width: min(380px, calc(100vw - 48px)); display: grid; gap: 8px; pointer-events: none; }
+.ax-toasts > * { pointer-events: auto; }
+.ax-toast { margin: 0; padding: 10px 14px; border-radius: 14px; background: rgba(255, 255, 255, .96); color: #12151b; font-size: 13.5px; box-shadow: 0 12px 32px -12px rgba(0, 0, 0, .35), 0 0 0 1px rgba(18, 21, 27, .08); }
+.ax-toast-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.ax-bar { height: 4px; margin: 8px 0 6px; border-radius: 999px; background: rgba(18, 21, 27, .1); overflow: hidden; }
+.ax-bar i { display: block; height: 100%; background: #ff5e00; transition: width .25s ease; }
+.ax-toast summary { cursor: pointer; font-size: 12px; opacity: .7; }
+.ax-toast .ax-batch { margin: 6px 0 0; padding: 4px 0; background: none; max-height: 140px; }

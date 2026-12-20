@@ -21,6 +21,10 @@ export type ConnectionsApi = {
   /** Lets the user choose what to bring in (Google: the Drive folder picker). Returns how many were added. */
   chooseFolders(connectionId: string): Promise<number>
   /** Pulls new and changed files from the connected account and returns them for import. */
+  /** Gmail: the labels (and their refs) the user can pick from. */
+  browse?(connectionId: string): Promise<{ ref: string; name: string }[]>
+  /** Gmail: saves chosen labels or searches as sources to sync; returns how many were added. */
+  addSources?(connectionId: string, items: { ref: string; name: string }[]): Promise<number>
   syncAndFetch(connectionId: string): Promise<File[]>
   disconnect(id: string): Promise<void>
 }

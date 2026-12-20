@@ -41,7 +41,7 @@ export function ConnectSources({ onClose, api = notWiredApi, onImport, returned 
   useEffect(() => {
     void loadConnections().then(list => {
       const fresh = returned?.connected ? list.find(c => c.id === returned.connected) : undefined
-      if (fresh && !fresh.scope.length && !autoPicked.current) { autoPicked.current = true; choose(fresh) } // straight into the folder picker
+      if (fresh && !fresh.scope.length && !autoPicked.current) { autoPicked.current = true; if (fresh.provider === 'gmail') openGmail(fresh); else choose(fresh) } // straight into the picker
     })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
@@ -50,7 +50,7 @@ export function ConnectSources({ onClose, api = notWiredApi, onImport, returned 
     try { await work(); await loadConnections() } catch (e) { setConnErr(e instanceof Error ? e.message : `${label} failed. Try again.`) }
     setWorking('')
   }
-  const providerOf = (id: string) => ({ gdrive: 'google', graph: 'microsoft', jira: 'atlassian' } as Record<string, string>)[id] ?? id
+  const providerOf = (id: string) => ({ gdrive: 'google', graph: 'microsoft', jira: 'atlassian', mail: 'gmail' } as Record<string, string>)[id] ?? id
   const connect = (provider: string) => void run(provider, 'Connecting', async () => { window.location.href = await api.start(provider) })
   const syncNow = async (c: Connection) => {
     setImported([]); setDone('')
@@ -61,7 +61,7 @@ export function ConnectSources({ onClose, api = notWiredApi, onImport, returned 
       setImported(files.map(f => f.name))
       setDone(files.length
         ? `Imported ${files.length} file${files.length === 1 ? '' : 's'} from ${c.account}. They are in your workspace now and tagged as they are analysed. Unchanged files are skipped next time.`
-        : 'No files found in the folders you picked. Choose a folder that has documents in it.')
+        : c.provider === 'gmail' ? 'No emails found for what you picked. Try another label or search.' : 'No files found in the folders you picked. Choose a folder that has documents in it.')
     } finally { setProgress('') }
   }
   const choose = (c: Connection) => void run(c.id, 'Choosing folders', async () => { if (await api.chooseFolders(c.id)) await syncNow(c) })
@@ -71,6 +71,18 @@ export function ConnectSources({ onClose, api = notWiredApi, onImport, returned 
     try { await api.disconnect(c.id); await loadConnections() } catch { setConnErr('Could not disconnect. Try again.') }
   }
   const [done, setDone] = useState('')
+  // Gmail: pick labels and/or a search instead of a Drive folder.
+  const [gm, setGm] = useState<{ id: string; labels: { ref: string; name: string }[]; picked: string[]; query: string } | null>(null)
+  const openGmail = (c: Connection) => void run(c.id, 'Loading labels', async () => {
+    if (!api.browse) return
+    setGm({ id: c.id, labels: await api.browse(c.id), picked: [], query: '' })
+  })
+  const importGmail = (c: Connection) => void run(c.id, 'Importing', async () => {
+    if (!gm || !api.addSources) return
+    const items = [...gm.labels.filter(l => gm.picked.includes(l.ref)), ...(gm.query.trim() ? [{ ref: `q:${gm.query.trim()}`, name: `Search ${gm.query.trim()}` }] : [])]
+    if (!items.length) { setConnErr('Pick a label or type a search first.'); return }
+    await api.addSources(c.id, items); setGm(null); await syncNow(c)
+  })
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
     document.addEventListener('keydown', onKey)
@@ -102,7 +114,7 @@ export function ConnectSources({ onClose, api = notWiredApi, onImport, returned 
             {mine.map(x => <div key={x.id} className="cs-acct">
               <p className="cs-status"><span className="cs-dot" aria-hidden="true" />{x.status === 'active' ? 'Connected' : STATUS_LABEL[x.status]} · <b>{x.account}</b>{x.status !== 'active' && <> · <button type="button" className="sh-textbtn" onClick={() => connect(providerOf(c.id))}>Sign in again</button></>}</p>
               <button type="button" className="cs-big" disabled={!!working} onClick={() => choose(x)}>{working === x.id ? 'Working…' : `Add files from ${c.name}`}</button>
-              <p className="cs-meta">{x.files} file{x.files === 1 ? '' : 's'} imported{x.lastSync ? ` · last synced ${new Date(x.lastSync).toLocaleString()}` : ''}{x.scope.length ? ` · added: ${x.scope.join(', ')}` : ''}</p>
+              <p className="cs-meta">{x.files} {x.provider === 'gmail' ? 'email/attachment' : 'file'}{x.files === 1 ? '' : 's'} imported{x.lastSync ? ` · last synced ${new Date(x.lastSync).toLocaleString()}` : ''}{x.scope.length ? ` · added: ${x.scope.join(', ')}` : ''}</p>
               <p className="cs-meta">{x.scope.length > 0 && <><button type="button" className="sh-textbtn" disabled={!!working} onClick={() => sync(x)}>{working === x.id ? 'Syncing…' : 'Sync now'}</button> · </>}<button type="button" className="sh-textbtn" onClick={() => void disconnect(x)}>Disconnect</button></p>
             </div>)}
             {ready && mine.length > 0 && <p className="cs-meta"><button type="button" className="sh-textbtn" disabled={!!working} aria-label={`Connect ${c.name}`} onClick={() => connect(providerOf(c.id))}>Connect another account</button></p>}

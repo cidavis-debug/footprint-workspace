@@ -6,5 +6,5 @@ export const CONNECTORS: ConnectorInfo[] = [
   { id: 'graph', name: 'Microsoft Teams / SharePoint', brings: 'Files and channel messages from chosen sites and teams', live: false },
   { id: 'slack', name: 'Slack', brings: 'Messages and files from chosen channels', live: false },
   { id: 'jira', name: 'Jira and Confluence', brings: 'Issues, change requests and wiki pages from chosen projects', live: false },
-  { id: 'mail', name: 'Email', brings: 'Threads and attachments from a chosen mailbox or label', live: false },
+  { id: 'mail', name: 'Gmail', brings: 'Emails and attachments from chosen labels or searches (read-only)', live: false },
 ]

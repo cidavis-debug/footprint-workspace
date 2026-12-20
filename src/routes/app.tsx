@@ -70,6 +70,8 @@ function Workspace() {
   const [noticeState, setNoticeState] = useState({ text: '', id: 0 })
   const notice = noticeState.text
   const setNotice = (text: string) => setNoticeState(s => ({ text, id: s.id + 1 }))
+  // Finished messages fade out on their own; in-progress ones (ending in …) stay until replaced.
+  useEffect(() => { if (!noticeState.text || noticeState.text.endsWith('…')) return; const h = window.setTimeout(() => setNoticeState(s => s.id === noticeState.id ? { ...s, text: '' } : s), 9000); return () => window.clearTimeout(h) }, [noticeState])
   const [workspaces, setWorkspaces] = useState<Workspace[]>([])
   const [activeWorkspace, setActiveWorkspace] = useState('')
   const [collections, setCollections] = useState<Collection[]>([])
@@ -397,7 +399,7 @@ ${r.text}`), aiRead: true }
       counts[outcome]++
       setBatch(r => r.map((x, j) => j === i ? { ...x, state: outcome } : x))
     }
-    setNotice(`Batch finished: ${counts.added} added, ${counts.skipped} skipped (duplicate or same name), ${counts.failed} failed.`)
+    setNotice('') // the progress card shows the result
   }
 
   /** Downloads the page behind a saved link, stores its text, and analyzes it when new or changed. */
@@ -559,7 +561,6 @@ ${r.text}`), aiRead: true }
       </form>}
     </div>
 
-    {notice && sourcesOpen && <p role="status" className={`ax-note ax-dismissible${notice.endsWith('…') ? ' ax-busy' : ''}`} key={noticeState.id}><span>{notice}</span><button type="button" className="ax-notice-x" aria-label="Dismiss message" onClick={() => setNotice('')}><X size={14} aria-hidden="true" /></button></p>}
     <EngineeringAlerts readOnly={!canEdit} workspaceId={activeWorkspace} refreshKey={alertKey} onAsk={q => setPrefill(p => ({ text: q, n: (p?.n ?? 0) + 1 }))} />
     {focusSource && <p className="ax-note">Cited source: <strong>{focusSource}</strong></p>}
 
@@ -675,10 +676,21 @@ ${r.text}`), aiRead: true }
           </article>)}
         </div>
       </div>
+    <div className="ax-toasts" aria-live="polite">
+      {batch.length > 1 && (() => {
+        const finished = batch.filter(r => r.state !== 'waiting' && r.state !== 'working').length, active = finished < batch.length
+        return <div className="ax-toast ax-batch-card" role="status">
+          <div className="ax-toast-head"><b>{active ? `Uploading ${Math.min(finished + 1, batch.length)} of ${batch.length}` : `${batch.filter(r => r.state === 'added').length} added, ${batch.filter(r => r.state === 'skipped').length} skipped, ${batch.filter(r => r.state === 'failed').length} failed`}</b><button type="button" className="ax-notice-x" aria-label="Dismiss upload progress" onClick={() => setBatch([])}><X size={14} aria-hidden="true" /></button></div>
+          <div className="ax-bar" aria-hidden="true"><i style={{ width: `${(finished / batch.length) * 100}%` }} /></div>
+          <details><summary>Show files{batch.some(r => r.state === 'skipped') ? ' (skipped = duplicate or same name)' : ''}</summary>
+            <ul className="ax-batch" aria-label="Upload progress">{batch.map((r, i) => <li key={i} data-state={r.state}><span>{r.name}</span><em>{r.state === 'working' ? 'uploading…' : r.state === 'added' ? 'added' : r.state === 'skipped' ? 'skipped' : r.state === 'failed' ? 'failed' : 'waiting'}</em></li>)}</ul>
+          </details>
+        </div>
+      })()}
+      {notice && <p className={`ax-toast ax-dismissible${notice.endsWith('…') ? ' ax-busy' : ''}`} role="status" key={noticeState.id}><span>{notice}</span><button type="button" className="ax-notice-x" aria-label="Dismiss message" onClick={() => setNotice('')}><X size={14} aria-hidden="true" /></button></p>}
+    </div>
       <div className="ax-dock" ref={dockRef}>
         <div className="ax-column">
-          {batch.length > 1 && <ul className="ax-batch" aria-label="Upload progress">{batch.map((r, i) => <li key={i} data-state={r.state}><span>{r.name}</span><em>{r.state === 'working' ? 'uploading…' : r.state === 'added' ? 'added' : r.state === 'skipped' ? 'skipped' : r.state === 'failed' ? 'failed' : 'waiting'}</em></li>)}</ul>}
-          {notice && <p className={`ax-notice ax-dismissible${notice.endsWith('…') ? ' ax-busy' : ''}`} role="status" key={noticeState.id}><span>{notice}</span><button type="button" className="ax-notice-x" aria-label="Dismiss message" onClick={() => setNotice('')}><X size={14} aria-hidden="true" /></button></p>}
           <PromptBar prefill={prefill} onSend={q => void ask(q)} {...(canEdit ? { onUpload: openUpload, onAddLink: openLink } : {})} asking={asking} onStop={stop} placeholder={asking ? 'Thinking…' : 'Ask your engineering sources…'} />
           <p className="ax-hint lp-mono ax-ai-notice">{AI_NOTICE}</p>
           <p className="ax-hint lp-mono">{statusLine} <span>Shift + Enter for new line</span></p>
