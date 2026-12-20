@@ -118,7 +118,6 @@ export function ConnectSources({ workspaces, rootId, createFolder, onClose, api 
       </header>
 
       {returned?.failed && <p role="alert" className="sh-error">{failText(returned.failed)}</p>}
-      {returned?.connected && !progress && !done && <p role="status" className="sh-note"><b>Connected{connections.find(c => c.id === returned.connected)?.account ? ` as ${connections.find(c => c.id === returned.connected)!.account}` : ''}.</b> {connections.find(c => c.id === returned.connected)?.scope.length ? '' : 'Next: pick what to import with “Add files” below.'}</p>}
       {progress && <p role="status" className="sh-note"><b>{progress}</b></p>}
       <h3>Connectors</h3>
       <div className="cs-cards">

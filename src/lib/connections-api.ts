@@ -22,7 +22,7 @@ export function supabaseConnections(workspaceId: string): ConnectionsApi {
   }
   return {
     async list() {
-      const { data: conns, error } = await db.from('connections').select('id, provider, account_label, status').eq('workspace_id', workspaceId)
+      const { data: conns, error } = await db.from('connections').select('id, provider, account_label, status').order('created_at', { ascending: true })
       if (error) return { configured: configuredProviders(), connections: [] }
       const { data: srcs } = await db.from('connection_sources').select('id, connection_id, name, last_sync_at')
       const { data: files } = await db.from('synced_files').select('source_id').eq('removed', false)
