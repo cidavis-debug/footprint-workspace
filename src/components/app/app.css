@@ -50,7 +50,7 @@
 .ax-panel-head h2 { font: 600 17px Geist, sans-serif; letter-spacing: -.01em; flex: 1; }
 .ax-count { font-size: 11px; color: var(--soft); padding: 2px 8px; border-radius: 999px; background: rgba(18, 21, 27, .06); }
 .ax-left { grid-column: 1; grid-row: 2; }
-.ax-ws > li + li { margin-top: 6px; }
+.ax-ws > li + li { margin-top: 1px; }
 .ax-ws-row { display: flex; align-items: center; gap: 2px; }
 .ax-ws-item { flex: 1; min-width: 0; text-align: left; padding: 10px 14px; border: 0; border-radius: 14px; background: transparent; color: var(--ink); font-size: 15px; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; transition: background .2s; }
 .ax-ws-item:hover { background: rgba(18, 21, 27, .05); }
@@ -58,7 +58,6 @@
 .ax-ws-add { display: grid; place-items: center; width: 28px; height: 28px; border: 0; border-radius: 9px; background: transparent; color: var(--soft); cursor: pointer; opacity: 0; transition: opacity .2s, background .2s; }
 .ax-ws-row:hover .ax-ws-add, .ax-ws-add:focus-visible, .ax-ws-add[aria-expanded="true"] { opacity: 1; }
 .ax-ws-add:hover { background: rgba(18, 21, 27, .07); color: var(--ink); }
-.ax-subs { margin: 2px 0 0 16px; padding-left: 8px; border-left: 1px solid var(--hair); }
 .ax-ws-sub { font-size: 14px; color: #3b424d; padding: 8px 12px; width: 100%; }
 .ax-newform { display: flex; gap: 6px; margin: 4px 4px 8px; }
 .ax-newform input { flex: 1; min-width: 0; height: 36px; padding: 0 12px; border: 1px solid rgba(18, 21, 27, .14); border-radius: 12px; background: rgba(255, 255, 255, .8); font: inherit; font-size: 14px; }
@@ -429,20 +428,19 @@
 .ax-menu .ax-history-del { width: 32px; height: 32px; padding: 0; justify-content: center; flex-shrink: 0; color: #8f99a7; }
 .ax-menu .ax-history-del svg { color: inherit; } .ax-menu .ax-history-del:hover:not(:disabled) { color: #ff9a8a; }
 
-/* ===== Workspace tree: three levels, each branch expands on its own ===== */
-.ax-ws-node + .ax-ws-node { margin-top: 2px; }
-.ax-ws-row { position: relative; }
-.ax-subs { margin: 2px 0 0 13px; padding-left: 6px; }
-.ax-subs .ax-subs { margin-left: 11px; border-left-style: dashed; }
-.ax-ws-chev { flex: 0 0 22px; display: grid; place-items: center; width: 22px; height: 28px; padding: 0; border: 0; border-radius: 8px; background: transparent; color: var(--soft); cursor: pointer; }
+/* ===== Workspace tree: chevron rows, any depth; indent comes from --lvl, not nested boxes ===== */
+.ax-ws-node + .ax-ws-node { margin-top: 1px; }
+.ax-ws-row { position: relative; padding-left: calc(var(--lvl, 0) * 14px); }
+.ax-subs { margin: 0; padding: 0; border: 0; }
+.ax-ws-chev { flex: 0 0 22px; display: grid; place-items: center; width: 22px; height: 28px; padding: 0; border: 0; border-radius: 6px; background: transparent; color: var(--soft); cursor: pointer; }
 button.ax-ws-chev:hover { background: rgba(18, 21, 27, .07); color: var(--ink); }
-.ax-ws-chev svg { transition: transform .28s cubic-bezier(.3, .8, .2, 1); }
+.ax-ws-chev svg { transition: transform .22s cubic-bezier(.3, .8, .2, 1); }
 .ax-ws-chev[data-open="true"] svg { transform: rotate(90deg); }
-.ax-ws-row[data-depth="2"] .ax-ws-item { font-size: 14px; padding: 8px 12px; color: #2f3640; }
-.ax-ws-row[data-depth="3"] .ax-ws-item { font-size: 13.5px; padding: 7px 11px; color: #4a525e; }
-.ax-ws-row[data-depth="3"] .ax-ws-item::before { content: ""; display: inline-block; width: 5px; height: 5px; margin-right: 8px; border-radius: 50%; background: currentColor; opacity: .45; vertical-align: middle; }
-.ax-ws-row[data-depth="3"] .ax-ws-item[data-active="true"]::before { background: var(--orange); opacity: 1; }
-.ax-collapse { display: grid; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows .32s cubic-bezier(.3, .8, .2, 1), opacity .25s ease; }
+.ax-ws .ax-ws-item { padding: 6px 8px; border-radius: 6px; font-size: 14px; box-shadow: none; background: transparent; }
+.ax-ws .ax-ws-item:hover { background: rgba(18, 21, 27, .05); }
+.ax-ws .ax-ws-item[data-active="true"] { background: rgba(255, 94, 0, .12); color: var(--ink); font-weight: 500; box-shadow: none; }
+.ax-ws-row[data-depth]:not([data-depth="1"]) .ax-ws-item { color: #3b424d; }
+.ax-collapse { display: grid; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows .26s cubic-bezier(.3, .8, .2, 1), opacity .2s ease; }
 .ax-collapse[data-open="true"] { grid-template-rows: 1fr; opacity: 1; }
 .ax-collapse > .ax-subs { min-height: 0; overflow: hidden; }
 .ax-newform-nested { margin-left: 22px; }

@@ -30,7 +30,7 @@ import { SourcePreview } from '@/components/source-preview'
 import { getRadar } from '@/lib/radar.functions'
 import type { Passage } from '@/lib/quote-locate'
 import { type EngineeringClaim, type EngineeringSource } from '@/lib/engineering-data'
-import { canNest, MAX_WORKSPACE_DEPTH } from '@/lib/workspace-tree'
+import { canNest } from '@/lib/workspace-tree'
 import { reportDemoAnalysis, useDemoUpload, type DemoUploadFn, useDemoWorkspace } from '@/lib/demo-app'
 import { DEMO_LIMIT_MESSAGE, takeDemoQuestion } from '@/lib/demo-state'
 import { askWithRetry } from '@/lib/ask-retry'
@@ -459,7 +459,7 @@ ${r.text}`), aiRead: true }
 
   const createWorkspace = async (name: string, parentId: string | null) => {
     if (!user) return
-    if (!canNest(workspaces, parentId)) { setNotice(`Workspaces can be nested up to ${MAX_WORKSPACE_DEPTH} levels.`); return }
+    if (!canNest(workspaces, parentId)) { setNotice('That parent workspace no longer exists.'); return }
     setBusy(true)
     const { data, error } = await supabase.from('workspaces').insert({ owner_id: user.id, name, parent_id: parentId }).select('id, name, parent_id').single()
     setBusy(false)

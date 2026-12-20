@@ -44,23 +44,23 @@ describe('WorkspaceTree', () => {
     expect(onChange.mock.calls.map(c => c[0])).toEqual(['c', 'd'])
   })
 
-  it('offers "add" on levels one and two but never on the third level', () => {
+  it('offers "add" at every level, with no depth limit', () => {
     render(<WorkspaceTree workspaces={ws} value="c" onChange={() => {}} onCreate={async () => {}} />)
     expect(screen.getByRole('button', { name: 'Add sub-workspace to Actuator Program' })).toBeTruthy()
-    expect(screen.getByRole('button', { name: 'Add sub-sub-workspace to Gearbox' })).toBeTruthy()
-    expect(screen.queryByRole('button', { name: /Add .* to Housing/ })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Add sub-workspace to Gearbox' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Add sub-workspace to Housing' })).toBeTruthy()
   })
 
-  it('creates a sub-sub-workspace under the right parent and opens that branch', async () => {
+  it('creates a sub-workspace under the right parent and opens that branch', async () => {
     const onCreate = vi.fn(async () => {})
     render(<WorkspaceTree workspaces={ws} value="e" onChange={() => {}} onCreate={onCreate} />)
     fireEvent.click(screen.getByRole('button', { name: 'Expand Actuator Program' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Add sub-sub-workspace to Controller' }))
-    const input = screen.getByLabelText('New sub-sub-workspace name')
+    fireEvent.click(screen.getByRole('button', { name: 'Add sub-workspace to Controller' }))
+    const input = screen.getByLabelText('New sub-workspace name')
     fireEvent.change(input, { target: { value: 'Firmware' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Create sub-sub-workspace' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Create sub-workspace' }))
     await vi.waitFor(() => expect(onCreate).toHaveBeenCalledWith('Firmware', 'd'))
-    await vi.waitFor(() => expect(screen.queryByLabelText('New sub-sub-workspace name')).toBeNull())
+    await vi.waitFor(() => expect(screen.queryByLabelText('New sub-workspace name')).toBeNull())
   })
 
   it('renders an empty list safely', () => {
