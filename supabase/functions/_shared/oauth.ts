@@ -3,7 +3,7 @@ export const PROVIDERS: Record<string, any> = {
   google: { auth: "https://accounts.google.com/o/oauth2/v2/auth", token: "https://oauth2.googleapis.com/token",
     scope: "https://www.googleapis.com/auth/drive.file", extra: { access_type: "offline", prompt: "consent", include_granted_scopes: "true" } },
   gmail: { auth: "https://accounts.google.com/o/oauth2/v2/auth", token: "https://oauth2.googleapis.com/token", credsOf: "google",
-    scope: "https://www.googleapis.com/auth/gmail.readonly", extra: { access_type: "offline", prompt: "consent" } }, // read-only; stored as provider google, label "<email> · Gmail"
+    scope: "https://www.googleapis.com/auth/gmail.readonly", extra: { access_type: "offline", prompt: "consent" } }, // read-only; stored as provider google, label "<email> Â· Gmail"
   microsoft: { auth: "https://login.microsoftonline.com/common/oauth2/v2.0/authorize", token: "https://login.microsoftonline.com/common/oauth2/v2.0/token",
     scope: "offline_access User.Read Files.Read.All Sites.Read.All Team.ReadBasic.All", extra: { prompt: "select_account" } },
   slack: { auth: "https://slack.com/oauth/v2/authorize", token: "https://slack.com/api/oauth.v2.access",
@@ -12,7 +12,7 @@ export const PROVIDERS: Record<string, any> = {
     scope: "offline_access read:jira-work read:confluence-content.all read:confluence-space.summary read:me", extra: { audience: "api.atlassian.com", prompt: "consent" } },
 };
 export const creds = (p: string) => { const k = (PROVIDERS[p]?.credsOf ?? p).toUpperCase(); return { id: Deno.env.get(`${k}_CLIENT_ID`)!, secret: Deno.env.get(`${k}_CLIENT_SECRET`)! }; };
-export const GMAIL_TAG = " · Gmail";
+export const GMAIL_TAG = " Â· Gmail";
 export const redirectUri = (p: string) => `${Deno.env.get("SUPABASE_URL")}/functions/v1/connect-callback`;
 
 const b64 = (b: ArrayBuffer | Uint8Array) => btoa(String.fromCharCode(...new Uint8Array(b)));
