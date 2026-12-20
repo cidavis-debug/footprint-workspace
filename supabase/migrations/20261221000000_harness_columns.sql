@@ -1,4 +1,4 @@
--- DRAFT (not applied): extra evidence columns for claims produced by footprint-harness. Additive; existing rows and code keep working.
+-- Extra evidence columns for claims and sources produced by footprint-harness. Additive; existing rows and code keep working.
 ALTER TABLE public.engineering_claims
   ADD COLUMN IF NOT EXISTS harness_claim_id text,          -- stable hash; drives the v1->v2 diff
   ADD COLUMN IF NOT EXISTS page integer,
