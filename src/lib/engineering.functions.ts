@@ -5,6 +5,7 @@ import type { Json } from '@/integrations/supabase/types'
 import { diffClaims, type AlertRef } from './claim-diff'
 import { conflictHints, rankCandidates } from './claim-match'
 import { geminiEndpoint, geminiModel } from './gemini-model'
+import { extractWithHarness, type HarnessClaim } from './harness-client'
 import { analysisTruncation, MAX_ANALYSIS_CHARS, MAX_ANALYSIS_CLAIMS, type AnalysisTruncation } from './truncation'
 
 const CLAIM_TYPES = ['interface', 'requirement', 'decision', 'constraint', 'assumption'] as const
@@ -70,10 +71,12 @@ export const analyzeEngineeringSource = createServerFn({ method: 'POST' })
   .handler(async ({ data, context }): Promise<AnalyzeResult> => {
     const { supabase } = context
     const key = process.env['GEMINI_API_KEY']
-    if (!key) return { status: 'failed', claims: 0, alerts: 0, error: 'AI is not configured.' }
+    // When HARNESS_URL is set, claims come from the footprint-harness service instead of Gemini. Needs the harness_columns migration.
+    const harnessUrl = process.env['HARNESS_URL']
+    if (!key && !harnessUrl) return { status: 'failed', claims: 0, alerts: 0, error: 'AI is not configured.' }
 
     // RLS: only returns the row if the caller owns its workspace.
-    const { data: src } = await supabase.from('sources').select('id, workspace_id, title, content_snippet, content_text, metadata, engineering_analysis_status').eq('id', data.sourceId).maybeSingle()
+    const { data: src } = await supabase.from('sources').select('id, workspace_id, title, file_path, content_snippet, content_text, metadata, engineering_analysis_status').eq('id', data.sourceId).maybeSingle()
     if (!src) return { status: 'failed', claims: 0, alerts: 0, error: 'Source not found.' }
     const text = src.content_text || src.content_snippet
     if (!text?.trim()) return { status: 'skipped', claims: 0, alerts: 0, error: 'This source has no extracted text yet.' }
@@ -87,10 +90,17 @@ export const analyzeEngineeringSource = createServerFn({ method: 'POST' })
 
     await supabase.from('sources').update({ engineering_analysis_status: 'processing' }).eq('id', src.id)
     try {
-      const extracted = extractSchema.parse(await gemini(key,
+      let harness: Awaited<ReturnType<typeof extractWithHarness>> | null = null
+      if (harnessUrl) {
+        if (!src.file_path) return { status: 'skipped', claims: 0, alerts: 0, error: 'The harness reads the original file, and this source has none.' }
+        const { data: signed } = await supabase.storage.from('sources').createSignedUrl(src.file_path, 600)
+        if (!signed?.signedUrl) throw new Error('Could not sign the source file URL')
+        harness = await extractWithHarness(harnessUrl, process.env['HARNESS_SECRET'], signed.signedUrl, src.title)
+      }
+      const extracted = harness ? { summary: harness.summary, claims: [] as unknown[] } : extractSchema.parse(await gemini(key as string,
         `You extract engineering context from one document so it can later be compared with other documents.\nReturn a concise summary (max 3 sentences) and only material engineering claims: interfaces, requirements, decisions, constraints, assumptions. Skip vague, promotional, or non-engineering statements. Return an empty claims list if there are none. Return at most ${MAX_ANALYSIS_CLAIMS} claims, keeping the most material.\nAlso capture hardware/configuration data as claims: part numbers, revisions, BOM quantities, tolerances, and ECO/ECN references (type "requirement", "decision" or "constraint" as fits). Use the part or assembly as the subject, named the same way everywhere (e.g. "Motor driver", not a row number), and one property per claim as the attribute: "part number", "revision", "quantity per assembly", "tolerance", or "change order" (value is the ECO/ECN id, e.g. "ECN-0042"). Keep part numbers and revisions exactly as written (value "B" for revision B), and put units such as "mm" in unit.\nFor each claim:\n- subject: the specific component, system, or interface, named the way an engineer would name it in any document (e.g. "Main power bus", "CAN bus", "Operating temperature"). Use the same wording for the same thing throughout. Put requirement ids (e.g. R-101) in the evidence, not the subject.\n- attribute: the single property being specified (e.g. "nominal voltage", "bit rate", "ambient range"). Split compound statements into separate claims.\n- value and unit: the number and its unit separately (value "24", unit "V"; value "500", unit "kbit/s"). For ranges use value "-20 to 60" with unit "°C". For non-numeric values (e.g. "IP54") leave unit empty.\n- status: "approved" only when the text says approved, baselined, or released, or states a binding "shall" requirement in an approved document; "proposed" for proposals and open decisions; "preferred" when one option is preferred; "superseded" when the text says it is replaced; otherwise "unknown". Things stated as assumed are type "assumption".\n- evidence_excerpt: one exact, contiguous quote copied from the text (no paraphrase, no location markers), long enough to show the value.\n- confidence: 0-1.\nThe text contains location markers such as [Page 2], [Slide 3] and [Sheet: BOM]; they are not content.\n\nTITLE: ${src.title}\n\nTEXT:\n${text.slice(0, MAX_ANALYSIS_CHARS)}`,
         S({ summary: STR, claims: { type: 'ARRAY', items: S({ type: { type: 'STRING', enum: [...CLAIM_TYPES] }, subject: STR, attribute: STR, value: STR, unit: { type: 'STRING', nullable: true }, affected_systems: STRS, status: { type: 'STRING', enum: [...CLAIM_STATUS] }, evidence_excerpt: STR, confidence: { type: 'NUMBER' } }, ['type', 'subject', 'attribute', 'value', 'affected_systems', 'status', 'evidence_excerpt', 'confidence']) } }, ['summary', 'claims'])))
-      const parsedClaims = extracted.claims.flatMap(c => { const r = claimSchema.safeParse(c); return r.success ? [r.data] : [] })
+      const parsedClaims: (z.infer<typeof claimSchema> | HarnessClaim)[] = harness ? harness.claims : extracted.claims.flatMap(c => { const r = claimSchema.safeParse(c); return r.success ? [r.data] : [] })
       const truncation = analysisTruncation(text.length, parsedClaims.length)
       const claims = parsedClaims.slice(0, MAX_ANALYSIS_CLAIMS)
 
@@ -115,7 +125,7 @@ export const analyzeEngineeringSource = createServerFn({ method: 'POST' })
 
       let alertCount = 0, compared = 0, proposed = 0
       const raised: AlertRef[] = []
-      if (newClaims.length) {
+      if (newClaims.length && key) {
         const { data: others, error: othersErr } = await supabase.from('engineering_claims')
           .select('id, type, subject, attribute, value, unit, affected_systems, evidence_excerpt, sources(title)')
           .eq('workspace_id', src.workspace_id).neq('source_id', src.id).neq('status', 'superseded').limit(MAX_EXISTING)
@@ -156,6 +166,11 @@ export const analyzeEngineeringSource = createServerFn({ method: 'POST' })
         change = { changed: diff.changed.length, added: diff.added.length, removed: diff.removed.length, raised: raised.length, cleared: clearedAlerts.length, from: prevVersion, to: analysisVersion }
       }
       await supabase.from('sources').update({ engineering_analysis_status: 'complete', engineering_summary: extracted.summary, metadata: { ...Object.fromEntries(Object.entries(meta).filter(([k]) => k !== 'analysis_truncation')), analyzed_hash: newHash, analysis_version: analysisVersion, ...(truncation ? { analysis_truncation: truncation } : {}) } as Json }).eq('id', src.id)
+      if (harness) {
+        // Document-level tags from the harness (needs the harness_columns migration; a failure here must not undo the analysis).
+        const { error: tagErr } = await supabase.from('sources').update(harness.source as never).eq('id', src.id)
+        if (tagErr) console.error('Saving harness source tags failed (is the harness_columns migration applied?)', tagErr.message)
+      }
       return { status: 'complete', claims: newClaims.length, alerts: alertCount, error: null, compared, proposed, ...(change ? { change } : {}), ...(truncation ? { truncation } : {}) }
     } catch (e) {
       console.error('Engineering analysis failed', e)
