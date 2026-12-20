@@ -329,6 +329,9 @@
 .ax-menu button svg { color: #ff8a3d; flex-shrink: 0; }
 .ax-menu button span { margin-left: auto; font-size: 10.5px; color: #8f99a7; }
 .ax-menu button:hover:not(:disabled) { background: rgba(255, 255, 255, .09); }
+.ax-menu button + button { border-top: 1px solid rgba(255, 255, 255, .09); border-radius: 0; }
+.ax-menu button:first-child { border-radius: 11px 11px 0 0; } .ax-menu button:last-of-type { border-radius: 0 0 11px 11px; }
+.ax-menu button { white-space: nowrap; }
 .ax-menu button:disabled { opacity: .4; cursor: default; }
 .ax-menu .ax-danger { color: #ff9a8a; } .ax-menu .ax-danger svg { color: #ff9a8a; }
 @keyframes ax-pop { from { opacity: 0; transform: translateY(-4px) scale(.98); } to { opacity: 1; transform: none; } }
