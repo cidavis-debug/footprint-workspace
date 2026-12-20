@@ -492,3 +492,14 @@ button.ax-ws-chev:hover { background: rgba(18, 21, 27, .07); color: var(--ink); 
 .ax-bar i { display: block; height: 100%; background: #ff5e00; transition: width .25s ease; }
 .ax-toast summary { cursor: pointer; font-size: 12px; opacity: .7; }
 .ax-toast .ax-batch { margin: 6px 0 0; padding: 4px 0; background: none; max-height: 140px; }
+
+.ax-ver { margin-left: 6px; padding: 1px 7px; border-radius: 999px; background: rgba(255, 102, 0, .12); color: var(--orange); font-style: normal; font-size: 11px; font-weight: 600; letter-spacing: .02em; white-space: nowrap; vertical-align: middle; }
+.ax-ver-old { background: rgba(18, 21, 27, .08); color: var(--soft); }
+.ax-src[data-replaced] .ax-src-title b, .ax-src[data-replaced] .ax-src-icon { opacity: .55; }
+.ax-ver-note { margin: 6px 0; }
+.ax-revision { display: grid; gap: 6px; }
+.ax-revision p { margin: 0; }
+.ax-revision-actions { display: flex; gap: 8px; margin-top: 4px; }
+.ax-src-title { min-width: 0; display: flex; align-items: center; gap: 6px; }
+.ax-src-title b { min-width: 0; }
+.ax-src-title .ax-ver { flex: none; margin-left: 0; }

@@ -19,6 +19,10 @@ describe('buildSourceRegister', () => {
     expect(by['s3'].openConflicts).toBe(0)
     expect(rows[0].id).toBe('s1')
   })
+  it('names the newer file that replaced a source', () => {
+    const rows = buildSourceRegister([src('s1', { metadata: { superseded_by: 's2' } as never }), src('s2')], [], [], [])
+    expect(Object.fromEntries(rows.map(r => [r.id, r.replacedBy]))).toEqual({ s1: 'Doc s2', s2: null })
+  })
   it('takes the version from recorded changes or metadata, default 1', () => {
     const rows = buildSourceRegister([src('s1'), src('s2', { metadata: { analysis_version: 3 } as never }), src('s3')], [], [], [{ source_id: 's1', version_to: 2 }])
     expect(Object.fromEntries(rows.map(r => [r.id, r.version]))).toEqual({ s1: 2, s2: 3, s3: 1 })

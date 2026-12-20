@@ -1,10 +1,13 @@
 /** Pure helpers for the Radar "Sources and currency" register and the "Over time" panel. Derived only from data Radar already loads. */
 import type { EngineeringAlert, EngineeringClaim, EngineeringSource } from './engineering-data'
 import { staleSourceHint } from './claim-confidence'
+import { readRevisionMeta } from './version-link'
 
 export type RegisterRow = {
   id: string; title: string; version: number; updatedAt: string | null
   openConflicts: number; likelyOutOfDate: number
+  /** Title of the newer file that replaced this one, when it has been replaced. */
+  replacedBy: string | null
 }
 type ChangeLite = { source_id: string | null; version_to: number }
 
@@ -17,9 +20,10 @@ const metaVersion = (s: EngineeringSource): number => {
 /** One row per source. "Open conflicts" counts open alerts that cite it; "likely out of date" counts those where the existing hint names it as the older side. */
 export function buildSourceRegister(sources: EngineeringSource[], claims: EngineeringClaim[], alerts: EngineeringAlert[], changes: ChangeLite[]): RegisterRow[] {
   const claimById = new Map(claims.map(c => [c.id, c]))
+  const titleById = new Map(sources.map(s => [s.id, s.title]))
   const rows = new Map<string, RegisterRow>(sources.map(s => {
     const fromChanges = Math.max(0, ...changes.filter(c => c.source_id === s.id).map(c => c.version_to))
-    return [s.id, { id: s.id, title: s.title, version: Math.max(metaVersion(s), fromChanges, 1), updatedAt: s.updated_at ?? null, openConflicts: 0, likelyOutOfDate: 0 }]
+    return [s.id, { id: s.id, title: s.title, version: Math.max(metaVersion(s), fromChanges, 1), updatedAt: s.updated_at ?? null, openConflicts: 0, likelyOutOfDate: 0, replacedBy: titleById.get(readRevisionMeta(s.metadata).supersededBy ?? '') ?? null }]
   }))
   for (const a of alerts) {
     if (a.status !== 'open') continue

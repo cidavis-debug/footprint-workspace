@@ -39,11 +39,15 @@ import { useWorkspaceAccess, withAccess } from '@/lib/sharing'
 import { ShareDialog } from '@/components/share-dialog'
 import { ConnectSources } from '@/components/connect-sources'
 import { supabaseConnections } from '@/lib/connections-api'
+import { detectRevision, isSuperseded, readRevisionMeta, revisionCandidates, type RevisionGuess } from '@/lib/version-link'
+import { keepSuperseded, linkRevision, recordRevision, undoRevision } from '@/lib/version-apply'
 
 type BatchState = 'waiting' | 'working' | 'added' | 'skipped' | 'failed'
 type Workspace = WorkspaceNode
 type Collection = { id: string; name: string; description: string | null }
-type Source = { id: string; title: string; source_type: string; status: string; collection_id: string | null; engineering_analysis_status: string; engineering_summary: string | null }
+type Source = { id: string; title: string; source_type: string; status: string; collection_id: string | null; engineering_analysis_status: string; engineering_summary: string | null; metadata?: unknown }
+/** Asked once when an upload looks like another version of a file already here. */
+type RevisionAsk = { newId: string; newTitle: string; oldId: string; oldTitle: string; newer: boolean; reason: string }
 
 export const Route = createFileRoute('/app')({ ssr: false, validateSearch: (s: Record<string, unknown>): { workspace?: string; sources?: boolean; ask?: string } => ({ ...(typeof s['workspace'] === 'string' ? { workspace: s['workspace'] } : {}), ...(typeof s['ask'] === 'string' && s['ask'].length <= 500 ? { ask: s['ask'] } : {}), ...(s['sources'] === true ? { sources: true } : {}) }), head: () => pageHead('Workspace — Footprint AI', 'Ask cited questions across every source in your shared team workspace, from Drive and Jira to Slack and your PLM.'), component: Workspace })
 
@@ -107,6 +111,7 @@ function Workspace() {
   const linkQueue = useRef<Promise<unknown>>(Promise.resolve())
   const loadLinkRef = useRef<((id: string) => Promise<void>) | null>(null)
   const [analyzing, setAnalyzing] = useState<string | null>(null)
+  const [revisionAsks, setRevisionAsks] = useState<RevisionAsk[]>([])
   const [queued, setQueued] = useState<string[]>([])
   const [dragging, setDragging] = useState(false)
   const [prefill, setPrefill] = useState<{ text: string; n: number } | null>(null)
@@ -190,7 +195,7 @@ function Workspace() {
     void (async () => {
       const [{ data: cols }, { data: srcs }] = await Promise.all([
         supabase.from('collections').select('id, name, description').eq('workspace_id', activeWorkspace).order('created_at'),
-        supabase.from('sources').select('id, title, source_type, status, collection_id, engineering_analysis_status, engineering_summary').eq('workspace_id', activeWorkspace).order('created_at'),
+        supabase.from('sources').select('id, title, source_type, status, collection_id, engineering_analysis_status, engineering_summary, metadata').eq('workspace_id', activeWorkspace).order('created_at'),
       ])
       if (cancelled) return
       setCollections(cols ?? [])
@@ -208,7 +213,7 @@ function Workspace() {
     if (!activeWorkspace || !polling) return
     let cancelled = false
     const timer = setInterval(() => {
-      void supabase.from('sources').select('id, title, source_type, status, collection_id, engineering_analysis_status, engineering_summary').eq('workspace_id', activeWorkspace).order('created_at').then(({ data }) => {
+      void supabase.from('sources').select('id, title, source_type, status, collection_id, engineering_analysis_status, engineering_summary, metadata').eq('workspace_id', activeWorkspace).order('created_at').then(({ data }) => {
         if (cancelled || currentWorkspace.current !== activeWorkspace || !data) return
         const before = sourcesRef.current
         if (JSON.stringify(before) === JSON.stringify(data)) return
@@ -227,7 +232,8 @@ function Workspace() {
 
   const visibleSources = useMemo(() => {
     const query = search.trim().toLowerCase()
-    return query ? sources.filter(s => s.title.toLowerCase().includes(query)) : sources
+    const list = query ? sources.filter(s => s.title.toLowerCase().includes(query)) : sources
+    return [...list].sort((a, b) => Number(isSuperseded(a.metadata)) - Number(isSuperseded(b.metadata))) // replaced versions sink to the bottom
   }, [sources, search])
 
   if (loading) return <AppSkeleton label="Opening your workspace…" />
@@ -316,6 +322,7 @@ function Workspace() {
     const { data } = await supabase.from('sources').select('engineering_analysis_status, engineering_summary').eq('id', id).maybeSingle()
     setSources(s => s.map(x => x.id === id ? { ...x, engineering_analysis_status: data?.engineering_analysis_status ?? status, engineering_summary: data?.engineering_summary ?? x.engineering_summary } : x))
     if (user.is_anonymous) reportDemoAnalysis(sources.find(x => x.id === id)?.title, data?.engineering_analysis_status === 'complete' && status === 'complete' ? 'complete' : 'failed')
+    await keepSuperseded(supabase, id).catch(() => undefined) // a replaced file stays replaced when it is read again
     setAnalyzing(null); setAlertKey(k => k + 1)
   }
   const analyzeExisting = async (all = false) => {
@@ -358,7 +365,7 @@ ${r.text}`), aiRead: true }
     const path = `${workspaceId}/${crypto.randomUUID()}-${file.name.replace(/[^\w.-]+/g, '_')}`
     const { error: upErr } = await supabase.storage.from('sources').upload(path, file, { contentType: file.type || undefined })
     if (upErr) { setBusy(false); setNotice(`Upload failed: ${upErr.message}`); return 'failed' }
-    const columns = 'id, title, source_type, status, collection_id, engineering_analysis_status, engineering_summary'
+    const columns = 'id, title, source_type, status, collection_id, engineering_analysis_status, engineering_summary, metadata'
     const baseMeta = { size: file.size, mime: file.type, ...(extracted.aiRead ? { ai_read: true } : {}), ...(hash ? { content_hash: hash } : {}), ...(extracted.truncated ? { truncated: true, ...(extracted.originalChars ? { original_chars: extracted.originalChars } : {}) } : {}) }
     const longNote = `${extracted.aiRead ? ' (scanned/image text, AI read)' : ''}${extracted.truncated ? ' (very long; only the first part is searchable)' : ''}`
 
@@ -380,8 +387,64 @@ ${r.text}`), aiRead: true }
     if (error) { await supabase.storage.from('sources').remove([path]); setNotice(`Could not save source: ${error.message}`); return 'failed' }
     if (inView) setSources(list => [...list, data])
     setNotice(`Added “${file.name}”${longNote}.`)
-    void analyze(data.id)
+    void handleNewFile(data.id, file.name, extracted.text, existingRows ?? [], workspaceId, inView)
     return 'added'
+  }
+
+  const reloadSources = async () => {
+    const workspaceId = activeWorkspace
+    const { data } = await supabase.from('sources').select('id, title, source_type, status, collection_id, engineering_analysis_status, engineering_summary, metadata').eq('workspace_id', workspaceId).order('created_at')
+    if (data && currentWorkspace.current === workspaceId) setSources(data)
+  }
+  /** After the newer file has been read: save what changed and tell the user in one line. */
+  const finishRevision = async (workspaceId: string, o: { oldId: string; newId: string; oldTitle: string; newTitle: string; closed: { title: string; severity: string }[] }) => {
+    const { data } = await supabase.from('sources').select('engineering_analysis_status').eq('id', o.newId).maybeSingle()
+    if (data?.engineering_analysis_status !== 'complete') return
+    const line = await recordRevision(supabase, { workspaceId, ...o })
+    setNotice(`“${o.newTitle}” replaces “${o.oldTitle}”: ${line} Open Radar for details.`); setAlertKey(k => k + 1)
+  }
+  /** A new file may be the next version of one already here: link it (sure) or ask (unsure), before the conflict check runs. */
+  const handleNewFile = async (newId: string, title: string, text: string, existing: { id: string; title: string; metadata: unknown }[], workspaceId: string, inView: boolean) => {
+    let guess: RevisionGuess = { kind: 'none' }
+    try {
+      const ids = revisionCandidates(title, existing), texts = new Map<string, string>()
+      if (ids.length) { const { data } = await supabase.from('sources').select('id, content_text').in('id', ids); for (const r of data ?? []) if (r.content_text) texts.set(r.id, r.content_text) }
+      guess = detectRevision(title, existing, text, texts)
+    } catch { /* treat it as a new document */ }
+    if (guess.kind === 'sure' && guess.newer) {
+      const old = guess.target
+      try {
+        setNotice(`“${title}” looks like the next version of “${old.title}”. Linking them…`)
+        const link = await linkRevision(supabase, { oldId: old.id, newId, oldTitle: old.title })
+        if (inView) await reloadSources()
+        await analyze(newId)
+        await finishRevision(workspaceId, { oldId: old.id, newId, oldTitle: old.title, newTitle: title, closed: link.closed })
+      } catch { setNotice(`Could not link “${title}” to “${old.title}”. It was added as its own file.`); void analyze(newId) }
+      return
+    }
+    if (guess.kind !== 'none' && inView) { setSourcesOpen(false); setRevisionAsks(a => [...a, { newId, newTitle: title, oldId: guess.target.id, oldTitle: guess.target.title, newer: guess.newer, reason: guess.reason }]) }
+    void analyze(newId)
+  }
+  const answerRevision = async (ask: RevisionAsk, yes: boolean) => {
+    setRevisionAsks(a => a.filter(x => x !== ask))
+    if (!yes) return
+    const [oldId, newId, oldTitle, newTitle] = ask.newer ? [ask.oldId, ask.newId, ask.oldTitle, ask.newTitle] : [ask.newId, ask.oldId, ask.newTitle, ask.oldTitle]
+    try {
+      await analysisQueue.current // wait for any running check so it cannot add conflicts after they are closed
+      const link = await linkRevision(supabase, { oldId, newId, oldTitle })
+      await reloadSources()
+      await finishRevision(activeWorkspace, { oldId, newId, oldTitle, newTitle, closed: link.closed })
+    } catch { setNotice('Could not link these files. Nothing was changed.') }
+  }
+  /** Reverses an automatic or confirmed link and checks the newer file again on its own. */
+  const unlinkVersions = async (src: Source) => {
+    const rev = readRevisionMeta(src.metadata), newId = rev.supersedes ? src.id : rev.supersededBy
+    if (!newId) return
+    try {
+      await analysisQueue.current
+      if (!await undoRevision(supabase, newId)) return
+      await reloadSources(); setNotice('Unlinked. Both files count again; checking for conflicts…'); await analyze(newId)
+    } catch { setNotice('Could not unlink these files. Please try again.') }
   }
 
   // The walkthrough's button is the confirmation to replace the sample spec.
@@ -411,7 +474,7 @@ ${r.text}`), aiRead: true }
     setSources(list => list.map(x => x.id === id ? { ...x, status: 'indexing' } : x))
     let result: Awaited<ReturnType<typeof fetchLinkFn>>
     try { result = await fetchLinkFn({ data: { sourceId: id } }) } catch { result = { status: 'failed', error: 'Could not fetch the page. Please try again.', changed: false, chars: 0, title: null } }
-    const { data } = await supabase.from('sources').select('id, title, source_type, status, collection_id, engineering_analysis_status, engineering_summary').eq('id', id).maybeSingle()
+    const { data } = await supabase.from('sources').select('id, title, source_type, status, collection_id, engineering_analysis_status, engineering_summary, metadata').eq('id', id).maybeSingle()
     if (data) setSources(list => list.map(x => x.id === id ? data : x))
     setFetchingLink(null)
     if (result.status !== 'ready') { setNotice(result.error ?? 'Could not read this page.'); return }
@@ -427,7 +490,7 @@ ${r.text}`), aiRead: true }
     setBusy(true)
     const { data: dup } = await supabase.from('sources').select('id, title').eq('workspace_id', activeWorkspace).eq('url', url.toString()).limit(1)
     if (dup && dup.length > 0) { setBusy(false); setNotice(`That link is already in this workspace (as “${dup[0].title}”).`); return }
-    const { data, error } = await supabase.from('sources').insert({ workspace_id: activeWorkspace, collection_id: collectionId, title: url.hostname + url.pathname.replace(/\/$/, ''), source_type: 'link', url: url.toString(), status: 'indexing' }).select('id, title, source_type, status, collection_id, engineering_analysis_status, engineering_summary').single()
+    const { data, error } = await supabase.from('sources').insert({ workspace_id: activeWorkspace, collection_id: collectionId, title: url.hostname + url.pathname.replace(/\/$/, ''), source_type: 'link', url: url.toString(), status: 'indexing' }).select('id, title, source_type, status, collection_id, engineering_analysis_status, engineering_summary, metadata').single()
     setBusy(false)
     if (error) { setNotice(`Could not add link: ${error.message}`); return }
     setSources(list => [...list, data]); setLinkUrl(''); setLinkOpen(false); setNotice('Link added. Reading the page…')
@@ -580,13 +643,13 @@ ${r.text}`), aiRead: true }
         ? <li><Rows count={6} label="Loading sources…" /></li>
         : visibleSources.length > 0
         ? visibleSources.map(src => {
-            const open = expanded === src.id, ind = sourceIndicator(src, queued.includes(src.id))
-            return <li key={src.id} className="ax-src" data-open={open} data-state={ind.state}>
+            const open = expanded === src.id, ind = sourceIndicator(src, queued.includes(src.id)), rev = readRevisionMeta(src.metadata)
+            return <li key={src.id} className="ax-src" data-open={open} data-state={ind.state} data-replaced={rev.supersededBy ? true : undefined}>
               <div className="ax-src-row">
                 <button type="button" className="ax-src-main-btn" aria-expanded={open} onClick={() => setExpanded(e => e === src.id ? null : src.id)}>
                   <ChevronRight size={14} className="ax-chev" aria-hidden="true" />
                   <span className="ax-src-icon">{isLink(src.source_type) ? <Link2 size={15} aria-hidden="true" /> : <FileText size={15} aria-hidden="true" />}</span>
-                  <b title={src.title}>{src.title}</b>
+                  <span className="ax-src-title"><b title={src.title}>{src.title}</b>{rev.supersedes && <em className="ax-ver">v{rev.version}</em>}{rev.supersededBy && <em className="ax-ver ax-ver-old">Replaced</em>}</span>
                   <i className="ax-dot" data-status={ind.state} role="img" title={ind.label} aria-label={ind.label} />
                 </button>
                 <div className="ax-menu-wrap">
@@ -602,6 +665,7 @@ ${r.text}`), aiRead: true }
               {open && <div className="ax-src-detail">
                 <button type="button" className="ax-linkbtn" onClick={() => { setPreviewHighlight(null); setPreviewId(src.id) }}><Eye size={13} aria-hidden="true" /> Preview text</button>
                 <p className="lp-mono ax-src-meta">{isLink(src.source_type) ? 'Link' : 'File'} · {ind.label}</p>
+                {(rev.supersedes || rev.supersededBy) && <p className="ax-note ax-ver-note">{rev.supersededBy ? 'A newer version of this file is here, so its facts no longer count.' : `This is the next version of “${rev.replacesTitle ?? 'an earlier file'}”, which no longer counts.`} Footprint linked them.{canEdit && <> <button type="button" className="ax-linkbtn" onClick={() => void unlinkVersions(src)}>Not versions of each other</button></>}</p>}
                 {src.status === 'ready'
                   ? <SourceEngineering readOnly={!canEdit} sourceId={src.id} status={src.engineering_analysis_status} summary={src.engineering_summary} busy={analyzing === src.id} onReanalyze={() => void analyze(src.id)} defaultOpen />
                   : <p className={`ax-note${isLink(src.source_type) && src.status !== 'error' && src.status !== 'ready' ? ' ax-busy' : ''}`}>{isLink(src.source_type) ? (src.status === 'error' ? 'Could not read this page. Try “Re-fetch page” from the ⋯ menu, or save it as a PDF and upload that.' : 'Reading the page…') : 'We can check this for conflicts once it has readable text.'}</p>}
@@ -672,6 +736,11 @@ ${r.text}`), aiRead: true }
         </div>
       </div>
     <div className="ax-toasts" aria-live="polite">
+      {revisionAsks[0] && canEdit && (a => <div className="ax-toast ax-revision" role="group" aria-label="Link versions">
+        <p><b>Is “{a.newTitle}” {a.newer ? 'a newer version of' : 'an older version of'} “{a.oldTitle}”?</b></p>
+        <p className="ax-note">{a.reason} If yes, the older one stops counting and its conflicts close.</p>
+        <div className="ax-revision-actions"><Button size="sm" onClick={() => void answerRevision(a, true)}>Yes, link them</Button><Button size="sm" variant="ghost" onClick={() => void answerRevision(a, false)}>No, keep both</Button></div>
+      </div>)(revisionAsks[0])}
       {batch.length > 1 && (() => {
         const finished = batch.filter(r => r.state !== 'waiting' && r.state !== 'working').length, active = finished < batch.length
         return <div className="ax-toast ax-batch-card" role="status">

@@ -47,7 +47,7 @@ export function RadarInsights({ alerts, claims, sources, changes, onOpenSource }
           <span role="cell"><button type="button" className="site-link" onClick={() => onOpenSource(r.id)}>{r.title}</button></span>
           <span role="cell">v{r.version}</span>
           <span role="cell">{fmt(r.updatedAt)}</span>
-          <span role="cell">{r.openConflicts === 0 ? 'None' : r.openConflicts}{r.likelyOutOfDate > 0 && <b className="radar-stale"> · likely out of date in {r.likelyOutOfDate}</b>}</span>
+          <span role="cell">{r.replacedBy ? <i>Replaced by {r.replacedBy}</i> : <>{r.openConflicts === 0 ? 'None' : r.openConflicts}{r.likelyOutOfDate > 0 && <b className="radar-stale"> · likely out of date in {r.likelyOutOfDate}</b>}</>}</span>
         </div>)}
       </div>
       </details>

@@ -10,6 +10,8 @@ export type SourceDiff = {
   unchanged: number
   alerts_raised: AlertRef[]
   alerts_cleared: AlertRef[]
+  /** Set when this change is a newer file replacing an older one (title of the older file). */
+  replaces?: string
 }
 
 const norm = (s: string) => s.toLowerCase().replace(/\s+/g, ' ').trim()
@@ -67,5 +69,5 @@ export type SourceChangeRow = { id: string; source_id: string | null; source_tit
 export function readDiff(raw: unknown): SourceDiff {
   const o = raw && typeof raw === 'object' ? raw as Record<string, unknown> : {}
   const arr = <T,>(v: unknown): T[] => Array.isArray(v) ? v as T[] : []
-  return { added: arr(o['added']), removed: arr(o['removed']), changed: arr(o['changed']), unchanged: typeof o['unchanged'] === 'number' ? o['unchanged'] : 0, alerts_raised: arr(o['alerts_raised']), alerts_cleared: arr(o['alerts_cleared']) }
+  return { added: arr(o['added']), removed: arr(o['removed']), changed: arr(o['changed']), unchanged: typeof o['unchanged'] === 'number' ? o['unchanged'] : 0, alerts_raised: arr(o['alerts_raised']), alerts_cleared: arr(o['alerts_cleared']), ...(typeof o['replaces'] === 'string' ? { replaces: o['replaces'] } : {}) }
 }

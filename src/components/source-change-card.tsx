@@ -13,6 +13,7 @@ export function SourceChangeCard({ change }: { change: SourceChangeRow }) {
   return <article className="radar-change" aria-label={`${change.source_title} changed`}>
     <p className="text-sm text-muted-foreground">{new Date(change.created_at).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })} · v{change.version_from} → v{change.version_to}</p>
     <h3 className="font-heading text-h3">{change.source_title}</h3>
+    {d.replaces && <p className="text-sm text-muted-foreground">Replaces “{d.replaces}”, which no longer counts.</p>}
     <p>{diffIsEmpty(d) ? 'The file changed, but none of the facts in it did.' : diffSummary(d).replace(/^./, ch => ch.toUpperCase()) + '.'}</p>
     {d.changed.length > 0 && <ul className="radar-change-list" aria-label="Changed values">
       {d.changed.slice(0, MAX_LINES).map((c, i) => <li key={i}><strong>{claimLabel(c.after)}:</strong> <span className="radar-old">{claimValue(c.before)}</span> → <span className="radar-new">{claimValue(c.after)}</span></li>)}
