@@ -1,12 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { ancestorIds, buildTree, canNest, depthOf, MAX_WORKSPACE_DEPTH, pathNames, type WsNode } from '@/lib/workspace-tree'
+import { ancestorIds, buildTree, canNest, depthOf, pathNames, type WsNode } from '@/lib/workspace-tree'
 
 const w = (id: string, parent_id: string | null = null): WsNode => ({ id, name: id.toUpperCase(), parent_id })
 const list = [w('a'), w('b', 'a'), w('c', 'b'), w('d', 'a'), w('e'), w('f', 'e')]
 
 describe('workspace tree', () => {
-  it('computes depth and nesting limits', () => {
-    expect(MAX_WORKSPACE_DEPTH).toBe(3)
+  it('computes depth and allows any nesting', () => {
     expect(depthOf(list, 'a')).toBe(1)
     expect(depthOf(list, 'b')).toBe(2)
     expect(depthOf(list, 'c')).toBe(3)
@@ -14,7 +13,7 @@ describe('workspace tree', () => {
     expect(canNest(list, null)).toBe(true)
     expect(canNest(list, 'a')).toBe(true)
     expect(canNest(list, 'b')).toBe(true)
-    expect(canNest(list, 'c')).toBe(false) // a fourth level is not allowed
+    expect(canNest(list, 'c')).toBe(true) // no depth limit
     expect(canNest(list, 'missing')).toBe(false)
   })
 

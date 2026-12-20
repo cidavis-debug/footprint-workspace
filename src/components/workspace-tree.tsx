@@ -1,7 +1,7 @@
 import { ChevronRight, Plus } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import './share-dialog.css'
-import { ancestorIds, buildTree, LEVEL_NAMES, MAX_WORKSPACE_DEPTH, type TreeNode, type WsNode } from '@/lib/workspace-tree'
+import { ancestorIds, buildTree, type TreeNode, type WsNode } from '@/lib/workspace-tree'
 
 type Props = {
   workspaces: WsNode[]
@@ -16,7 +16,7 @@ const readExpanded = (): Set<string> => {
   try { const raw = JSON.parse(localStorage.getItem(STORE) ?? '[]'); return new Set(Array.isArray(raw) ? raw.filter((x): x is string => typeof x === 'string') : []) } catch { return new Set() }
 }
 
-/** Expandable tree of workspaces, up to three levels deep. Each branch opens and closes on its own; the active workspace's branch is always revealed. */
+/** Expandable tree of workspaces, any depth. Each branch opens and closes on its own; the active workspace's branch is always revealed. */
 export function WorkspaceTree({ workspaces, value, onChange, onCreate, busy }: Props) {
   const [expanded, setExpanded] = useState<Set<string>>(readExpanded)
   const [adding, setAdding] = useState<string | null>(null)
@@ -50,10 +50,10 @@ export function WorkspaceTree({ workspaces, value, onChange, onCreate, busy }: P
   const renderNode = (n: TreeNode): ReactNode => {
     const hasKids = n.children.length > 0
     const isOpen = expanded.has(n.id)
-    const canAdd = !!onCreate && n.depth < MAX_WORKSPACE_DEPTH && n.role !== 'viewer'
-    const childLevel = LEVEL_NAMES[n.depth] ?? 'workspace'
+    const canAdd = !!onCreate && n.role !== 'viewer'
+    const childLevel = 'sub-workspace'
     return <li key={n.id} role="treeitem" aria-level={n.depth} aria-selected={value === n.id} aria-expanded={hasKids ? isOpen : undefined} className="ax-ws-node">
-      <div className="ax-ws-row" data-depth={n.depth}>
+      <div className="ax-ws-row" data-depth={n.depth} style={{ ["--lvl" as string]: Math.min(n.depth - 1, 10) }}>
         {hasKids
           ? <button type="button" className="ax-ws-chev" data-open={isOpen} aria-label={`${isOpen ? 'Collapse' : 'Expand'} ${n.name}`} aria-expanded={isOpen} onClick={() => toggle(n.id)}><ChevronRight size={14} aria-hidden="true" /></button>
           : <span className="ax-ws-chev ax-ws-chev-space" aria-hidden="true" />}

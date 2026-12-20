@@ -1,7 +1,4 @@
-/** Workspaces nest up to three levels (workspace → sub-workspace → sub-sub-workspace) using the existing parent_id column. */
-
-export const MAX_WORKSPACE_DEPTH = 3
-export const LEVEL_NAMES = ['workspace', 'sub-workspace', 'sub-sub-workspace'] as const
+/** Workspaces nest to any depth using the existing parent_id column (no fixed levels in the schema). */
 
 export type WsNode = { id: string; name: string; parent_id: string | null; /** My role and whether someone else owns it; set only when sharing is available. */ role?: 'owner' | 'editor' | 'viewer'; shared?: boolean }
 export type TreeNode<T extends WsNode = WsNode> = T & { depth: number; children: TreeNode<T>[] }
@@ -20,16 +17,14 @@ function chainOf(list: WsNode[], id: string): WsNode[] {
   return out
 }
 
-/** 1 for a top-level workspace, 2 for a sub-workspace, 3 for a sub-sub-workspace; 0 when the id is unknown. */
+/** 1 for a top-level workspace, 2 for its child, and so on; 0 when the id is unknown. */
 export function depthOf(list: WsNode[], id: string): number {
   return list.some(w => w.id === id) ? chainOf(list, id).length + 1 : 0
 }
 
 /** Whether a new workspace may be created under `parentId` (null means top level). */
 export function canNest(list: WsNode[], parentId: string | null): boolean {
-  if (!parentId) return true
-  const depth = depthOf(list, parentId)
-  return depth > 0 && depth < MAX_WORKSPACE_DEPTH
+  return !parentId || list.some(w => w.id === parentId)
 }
 
 /** Ids from the top-level ancestor down to the direct parent (excludes the workspace itself). */
