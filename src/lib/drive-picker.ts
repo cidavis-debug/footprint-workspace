@@ -14,8 +14,8 @@ function loadPicker(): Promise<G> {
 }
 
 export async function pickDriveFolders(accessToken: string): Promise<{ id: string; name: string }[]> {
-  const key = import.meta.env['VITE_GOOGLE_API_KEY'] as string | undefined
-  const appId = import.meta.env['VITE_GOOGLE_APP_ID'] as string | undefined
+  const key = (import.meta.env['VITE_GOOGLE_API_KEY'] as string | undefined) ?? 'AIzaSyCCkAWxf_wasSidAa9v-fVr2i8Z2RuD9Bo' // public browser key, restricted to the Picker API
+  const appId = (import.meta.env['VITE_GOOGLE_APP_ID'] as string | undefined) ?? '287902525256'
   if (!key || !appId) throw new Error('Google Drive is not set up for this site yet.')
   const g = await loadPicker()
   return new Promise(resolve => {

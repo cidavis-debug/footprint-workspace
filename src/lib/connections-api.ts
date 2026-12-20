@@ -13,7 +13,7 @@ const invoke = async <T,>(fn: string, body: unknown): Promise<T> => {
 }
 
 /** Providers whose credentials the server holds; set VITE_CONNECTORS (e.g. "google") when a provider is set up. */
-const configuredProviders = () => String(import.meta.env['VITE_CONNECTORS'] ?? '').split(',').map(s => s.trim()).filter(Boolean)
+const configuredProviders = () => String(import.meta.env['VITE_CONNECTORS'] ?? 'google').split(',').map(s => s.trim()).filter(Boolean)
 
 export function supabaseConnections(workspaceId: string): ConnectionsApi {
   const sourcesOf = async (connectionId: string): Promise<{ id: string }[]> => {
