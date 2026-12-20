@@ -21,7 +21,7 @@ function body(m: any): string {
 const getMsg = (token: string, id: string) => json(token, `${API}/messages/${id}?format=full`);
 
 async function ids(token: string, src: Src): Promise<{ ids: string[]; cursor: string }> {
-  const label = src.ref.startsWith("label:") ? src.ref.slice(6) : "", q = src.ref.startsWith("q:") ? src.ref.slice(2) : "";
+  if (src.ref.startsWith("msg:")) return { ids: [src.ref.slice(4)], cursor: "done" }; // one hand-picked email  const label = src.ref.startsWith("label:") ? src.ref.slice(6) : "", q = src.ref.startsWith("q:") ? src.ref.slice(2) : "";
   const profile = await json(token, `${API}/profile`), out = new Set<string>();
   const now = String(Math.floor(Date.now() / 1000));
   if (label && src.cursor.startsWith("h:")) { // incremental: only messages added to this label since the stored historyId
@@ -78,3 +78,16 @@ export async function browse(token: string) {
 }
 export const email = async (token: string): Promise<string> => (await json(token, `${API}/profile`)).emailAddress ?? "";
 export { bytes };
+
+export type MailRow = { id: string; from: string; subject: string; date: string; snippet: string; attachments: number };
+/** One page of emails for the picker (newest first), for a label and/or a Gmail search. */
+export async function messages(token: string, o: { label?: string; q?: string; page?: string }): Promise<{ items: MailRow[]; next: string }> {
+  const d = await json(token, `${API}/messages?${new URLSearchParams({ maxResults: "25", ...(o.label ? { labelIds: o.label } : {}), ...(o.q ? { q: o.q } : {}), ...(o.page ? { pageToken: o.page } : {}) })}`);
+  const fields = "id,snippet,internalDate,payload(headers,filename,parts(filename,parts(filename,parts(filename))))";
+  const items = await Promise.all(((d.messages ?? []) as { id: string }[]).map(async ({ id }) => {
+    const m = await json(token, `${API}/messages/${id}?format=full&fields=${encodeURIComponent(fields)}`);
+    return { id, from: header(m, "from"), subject: header(m, "subject") || "(no subject)", date: new Date(Number(m.internalDate)).toISOString(), snippet: m.snippet ?? "",
+      attachments: [...parts(m.payload)].filter((p) => p.filename).length };
+  }));
+  return { items, next: d.nextPageToken ?? "" };
+}

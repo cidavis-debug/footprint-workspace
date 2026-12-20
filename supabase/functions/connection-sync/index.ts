@@ -27,7 +27,7 @@ function tags(name: string, path: string, provider: string): string[] {
 
 async function syncSource(admin: any, s: any) {
   const t0 = Date.now(), c = s.connections;
-  const P = c.provider === "google" && s.kind === "gmail" ? gmail : PROVIDERS[c.provider], src: Src = { ref: s.ref, kind: s.kind, cloud_id: s.cloud_id, cursor: s.cursor };
+  const P = c.provider === "google" && s.kind.startsWith("gmail") ? gmail : PROVIDERS[c.provider], src: Src = { ref: s.ref, kind: s.kind, cloud_id: s.cloud_id, cursor: s.cursor };
   const token = await freshToken(admin, c.id, c.provider);
   const { files: remote, full, cursor } = await P.list(token, src);
   const { data: have } = await admin.from("synced_files").select("*").eq("source_id", s.id);

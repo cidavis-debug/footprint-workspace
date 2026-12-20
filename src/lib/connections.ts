@@ -13,6 +13,8 @@ export type Connection = {
   files: number
 }
 
+export type MailRow = { id: string; from: string; subject: string; date: string; snippet: string; attachments: number }
+
 export type ConnectionsApi = {
   /** Provider ids the server has credentials for, plus the user's existing connections. */
   list(): Promise<{ configured: string[]; connections: Connection[] }>
@@ -22,9 +24,11 @@ export type ConnectionsApi = {
   chooseFolders(connectionId: string): Promise<number>
   /** Pulls new and changed files from the connected account and returns them for import. */
   /** Gmail: the labels (and their refs) the user can pick from. */
+  /** Gmail: a page of emails for the picker. */
+  messages?(connectionId: string, o: { label?: string; q?: string; page?: string }): Promise<{ items: MailRow[]; next: string }>
   browse?(connectionId: string): Promise<{ ref: string; name: string }[]>
   /** Gmail: saves chosen labels or searches as sources to sync; returns how many were added. */
-  addSources?(connectionId: string, items: { ref: string; name: string }[]): Promise<number>
+  addSources?(connectionId: string, items: { ref: string; name: string; kind?: string }[]): Promise<number>
   syncAndFetch(connectionId: string): Promise<File[]>
   disconnect(id: string): Promise<void>
 }

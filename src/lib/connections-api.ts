@@ -44,9 +44,10 @@ export function supabaseConnections(workspaceId: string): ConnectionsApi {
     },
     async start(provider) { return (await invoke<{ url: string }>('connect-start', { provider, workspace_id: workspaceId })).url },
     async browse(connectionId) { return invoke<{ ref: string; name: string }[]>('connection-browse', { connection_id: connectionId }) },
+    async messages(connectionId, o) { return invoke('connection-browse', { connection_id: connectionId, mode: 'messages', ...o }) },
     async addSources(connectionId, items) {
       if (!items.length) return 0
-      const { error } = await db.from('connection_sources').upsert(items.map(p => ({ connection_id: connectionId, ref: p.ref, name: p.name, kind: 'gmail' })), { onConflict: 'connection_id,ref,kind' })
+      const { error } = await db.from('connection_sources').upsert(items.map(p => ({ connection_id: connectionId, ref: p.ref, name: p.name, kind: p.kind ?? 'gmail' })), { onConflict: 'connection_id,ref,kind' })
       if (error) throw new Error(error.message)
       return items.length
     },
@@ -71,7 +72,7 @@ export function supabaseConnections(workspaceId: string): ConnectionsApi {
         if (!blob) continue
         const src = sources.find(s => s.id === f.source_id)
         // A picked folder becomes a workspace of the same name; a single picked file stays in the open workspace.
-        const relDir = [src && src.kind !== 'file' ? src.name : '', f.path].filter(Boolean).join('/')
+        const relDir = [src && src.kind === 'gmail-msg' ? 'Gmail' : src && src.kind !== 'file' ? src.name : '', f.path].filter(Boolean).join('/')
         out.push(Object.assign(new File([blob], f.name, { type: blob.type }), { relDir }))
       }
       return out

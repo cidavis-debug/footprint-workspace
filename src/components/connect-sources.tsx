@@ -1,6 +1,7 @@
 import { X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { GmailPicker, type GmailPick } from '@/components/gmail-picker'
 import { BRAND_ICONS } from '@/lib/brand-icons'
 import { CONNECTORS } from '@/lib/connectors'
 import { notWiredApi, STATUS_LABEL, type Connection, type ConnectionsApi } from '@/lib/connections'
@@ -71,18 +72,14 @@ export function ConnectSources({ onClose, api = notWiredApi, onImport, returned 
     try { await api.disconnect(c.id); await loadConnections() } catch { setConnErr('Could not disconnect. Try again.') }
   }
   const [done, setDone] = useState('')
-  // Gmail: pick labels and/or a search instead of a Drive folder.
-  const [gm, setGm] = useState<{ id: string; labels: { ref: string; name: string }[]; picked: string[]; query: string } | null>(null)
-  const openGmail = (c: Connection) => void run(c.id, 'Loading labels', async () => {
-    if (!api.browse) return
-    setGm({ id: c.id, labels: await api.browse(c.id), picked: [], query: '' })
-  })
-  const importGmail = (c: Connection) => void run(c.id, 'Importing', async () => {
-    if (!gm || !api.addSources) return
-    const items = [...gm.labels.filter(l => gm.picked.includes(l.ref)), ...(gm.query.trim() ? [{ ref: `q:${gm.query.trim()}`, name: `Search ${gm.query.trim()}` }] : [])]
-    if (!items.length) { setConnErr('Pick a label or type a search first.'); return }
-    await api.addSources(c.id, items); setGm(null); await syncNow(c)
-  })
+  // Gmail: a large picker for labels, searches and individual emails.
+  const [gm, setGm] = useState<Connection | null>(null)
+  const openGmail = (c: Connection) => { setConnErr(''); setGm(c) }
+  const importGmail = async (c: Connection, picks: GmailPick[]) => {
+    if (!api.addSources) return
+    await api.addSources(c.id, picks); setGm(null)
+    await run(c.id, 'Importing', () => syncNow(c))
+  }
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
     document.addEventListener('keydown', onKey)
@@ -116,12 +113,6 @@ export function ConnectSources({ onClose, api = notWiredApi, onImport, returned 
               {x.provider === 'gmail'
                 ? <button type="button" className="cs-big" disabled={!!working} onClick={() => openGmail(x)}>{working === x.id ? 'Working…' : 'Choose labels or a search'}</button>
                 : <button type="button" className="cs-big" disabled={!!working} onClick={() => choose(x)}>{working === x.id ? 'Working…' : `Add files from ${c.name}`}</button>}
-              {gm?.id === x.id && <div className="cs-gm" role="group" aria-label="Gmail labels and search">
-                <ul className="sh-list" style={{ maxHeight: 180, overflow: 'auto' }}>{gm.labels.map(l => <li key={l.ref}><label className="sh-who" style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
-                  <input type="checkbox" checked={gm.picked.includes(l.ref)} onChange={e => setGm({ ...gm, picked: e.target.checked ? [...gm.picked, l.ref] : gm.picked.filter(r => r !== l.ref) })} /><b>{l.name}</b></label></li>)}</ul>
-                <input type="text" className="cs-q" aria-label="Gmail search" placeholder="Or a Gmail search, e.g. from:supplier has:attachment" value={gm.query} onChange={e => setGm({ ...gm, query: e.target.value })} style={{ width: '100%', margin: '8px 0' }} />
-                <button type="button" className="cs-big" disabled={!!working} onClick={() => importGmail(x)}>Import emails</button>
-              </div>}
               <p className="cs-meta">{x.files} {x.provider === 'gmail' ? 'email/attachment' : 'file'}{x.files === 1 ? '' : 's'} imported{x.lastSync ? ` · last synced ${new Date(x.lastSync).toLocaleString()}` : ''}{x.scope.length ? ` · added: ${x.scope.join(', ')}` : ''}</p>
               <p className="cs-meta">{x.scope.length > 0 && <><button type="button" className="sh-textbtn" disabled={!!working} onClick={() => sync(x)}>{working === x.id ? 'Syncing…' : 'Sync now'}</button> · </>}<button type="button" className="sh-textbtn" onClick={() => void disconnect(x)}>Disconnect</button></p>
             </div>)}
@@ -133,5 +124,6 @@ export function ConnectSources({ onClose, api = notWiredApi, onImport, returned 
       {done && <p role="status" className="sh-note">{done}</p>}
       {imported.length > 0 && <ul className="sh-list" aria-label="Imported files">{imported.map((n, i) => <li key={`${n}-${i}`}><span className="sh-who"><b>{n}</b></span></li>)}</ul>}
     </div>
+    {gm && <GmailPicker connection={gm} api={api} onClose={() => setGm(null)} onImport={picks => importGmail(gm, picks)} />}
   </div>, document.body)
 }
