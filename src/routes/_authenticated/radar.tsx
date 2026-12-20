@@ -19,7 +19,7 @@ import { supabase } from '@/integrations/supabase/client'
 import { useWorkspaceAccess, withAccess } from '@/lib/sharing'
 import { buildRadarReport, reportFileName, reportToHtml, reportToMarkdown } from '@/lib/radar-report'
 import { buildDecisions, type Decision } from '@/lib/facts'
-import { applyDecision, undoDecision, type Choice, type UndoToken } from '@/lib/decide'
+import { applyDecision, reopenDecision, type Choice } from '@/lib/decide'
 import { undoRevision } from '@/lib/version-apply'
 import { touchVisit } from '@/lib/last-visit'
 
@@ -49,8 +49,6 @@ function Radar() {
   const openPreview = (id: string, h: string | null = null) => { setSourceId(null); setPreviewHighlight(h); setPreviewId(id) }
   const [busy, setBusy] = useState('')
   const [error, setError] = useState('')
-  const [undo, setUndo] = useState<{ label: string; run: () => Promise<void> } | null>(null)
-  useEffect(() => { if (!undo) return; const h = window.setTimeout(() => setUndo(null), 15000); return () => window.clearTimeout(h) }, [undo])
 
   // The previous visit is read once per workspace; reading it also records this one.
   const [lastVisit, setLastVisit] = useState<number | null>(null)
@@ -64,17 +62,19 @@ function Radar() {
 
   const decide = async (d: Decision, choice: Choice, note: string) => {
     setBusy(d.alert.id); setError('')
-    try {
-      const token: UndoToken = await applyDecision(supabase, d, choice, note)
-      const label = choice === 'both' ? 'Closed: both are fine.' : `Decided: use ${(choice === 'a' ? d.a : d.b!).text}.`
-      setUndo({ label, run: async () => { await undoDecision(supabase, token); await refresh() } })
-      await refresh()
-    } catch { setError('Could not save that decision. Nothing was changed. Please try again.') }
+    try { await applyDecision(supabase, d, choice, note); await refresh() }
+    catch { setError('Could not save that decision. Nothing was changed. Please try again.') }
+    finally { setBusy('') }
+  }
+  const reopen = async (a: { id: string; summary: string }) => {
+    setBusy(a.id); setError('')
+    try { await reopenDecision(supabase, a); await refresh() }
+    catch { setError('Could not reopen that. Please try again.') }
     finally { setBusy('') }
   }
   const unlink = async (id: string) => {
     setError('')
-    try { await undoRevision(supabase, id); await refresh(); setUndo({ label: 'Unlinked. Open Files and run a check on the newer file to bring its conflicts back.', run: async () => {} }) }
+    try { await undoRevision(supabase, id); await refresh() }
     catch { setError('Could not unlink these files. Please try again.') }
   }
 
@@ -98,10 +98,10 @@ function Radar() {
     <section className="radar-main">
       <p className="section-kicker">{design ? 'Current design' : 'Needs attention'}</p>
       <h1 className="font-heading text-h1">{design ? 'What your files say now' : 'What needs a decision'}</h1>
-      {error && <p role="alert" className="text-destructive">{error}</p>}
+      
       {design
         ? <DesignView data={data} onOpenSource={openSource} onDecide={() => void navigate({ search: { workspace: data.workspaceId } })} />
-        : <AttentionView data={data} canEdit={canEdit} busy={busy} onDecide={(d, c, n) => void decide(d, c, n)} onOpenSource={openSource} onUndoLink={id => void unlink(id)} lastVisit={lastVisit} />}
+        : <AttentionView data={data} canEdit={canEdit} busy={busy} onDecide={(d, c, n) => void decide(d, c, n)} onReopen={a => void reopen(a)} onOpenSource={openSource} onUndoLink={id => void unlink(id)} lastVisit={lastVisit} />}
       <details className="at-details">
         <summary>Details, history and reports</summary>
         <div className="radar-export" role="group" aria-label="Export report">
@@ -120,7 +120,7 @@ function Radar() {
       </details>
     </section>
     <AskBar onAsk={ask} />
-    {undo && <p className="at-toast" role="status"><span>{undo.label}</span>{(u => u.label.startsWith('Unlinked') ? null : <button type="button" onClick={() => void u.run().then(() => setUndo(null)).catch(() => setError('Could not undo that.'))}>Undo</button>)(undo)}<button type="button" aria-label="Dismiss" onClick={() => setUndo(null)}>×</button></p>}
+    {error && <div className="ax-toasts"><p className="ax-toast" role="alert">{error} <button type="button" className="at-x" onClick={() => setError('')}>Dismiss</button></p></div>}
     <SourceEvidenceDrawer source={data.sources.find(s => s.id === sourceId) ?? null} claims={data.claims.filter(c => c.source_id === sourceId)} quote={sourceQuote?.quote} location={sourceQuote?.location ?? null} onViewFull={openPreview} onClose={() => setSourceId(null)} />
     <SourcePreview sourceId={previewId} highlight={previewHighlight} onClose={() => { setPreviewId(null); setPreviewHighlight(null) }} />
   </main></AppShell>

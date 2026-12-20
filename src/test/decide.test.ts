@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { applyDecision, decisionLine, undoDecision } from '@/lib/decide'
+import { applyDecision, decisionLine, reopenDecision, splitSummary, undoDecision } from '@/lib/decide'
 import type { Decision } from '@/lib/facts'
 
 type Row = Record<string, unknown>
@@ -55,5 +55,22 @@ describe('decisions', () => {
   it('refuses to choose on a one-sided alert', async () => {
     const { db } = fakeDb(seed())
     await expect(applyDecision(db, { ...decision(), b: null }, 'b')).rejects.toThrow()
+  })
+  it('keeps the decision readable and reopens it later', async () => {
+    const { db, t } = fakeDb(seed())
+    await applyDecision(db, decision(), 'a', 'spec governs')
+    const saved = String(t['engineering_alerts']![0]!['summary'])
+    const parts = splitSummary(saved)
+    expect(parts.text).toBe('Bus differs.')
+    expect(parts.decision).toContain('Use 24 V')
+    expect(parts.decision).not.toContain('undo')
+    await reopenDecision(db, { id: 'a1', summary: saved })
+    expect(t['engineering_claims']!.map(c => c['status'])).toEqual(['proposed', 'proposed'])
+    expect(t['engineering_alerts']![0]).toMatchObject({ status: 'open', summary: 'Bus differs.' })
+  })
+  it('reopens a decision that has no saved undo data', async () => {
+    const { db, t } = fakeDb(seed())
+    await reopenDecision(db, { id: 'a1', summary: 'Bus differs.\n\nDecision (2026-01-01): Both values are fine.' })
+    expect(t['engineering_alerts']![0]).toMatchObject({ status: 'open', summary: 'Bus differs.' })
   })
 })

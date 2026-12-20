@@ -31,7 +31,7 @@ export async function applyDecision(db: Db, d: Decision, choice: Choice, note = 
     }
   }
   token.alerts[d.alert.id] = { status: d.alert.status, summary: d.alert.summary }
-  const { error } = await db.from('engineering_alerts').update({ status: choice === 'both' ? 'dismissed' : 'resolved', summary: `${d.alert.summary}\n\n${decisionLine(d, choice, note)}` }).eq('id', d.alert.id)
+  const { error } = await db.from('engineering_alerts').update({ status: choice === 'both' ? 'dismissed' : 'resolved', summary: `${d.alert.summary}\n\n${decisionLine(d, choice, note)}\n${UNDO_OPEN}${JSON.stringify(token)}${UNDO_CLOSE}` }).eq('id', d.alert.id)
   if (error) throw new Error(error.message)
   return token
 }
@@ -41,4 +41,27 @@ export async function undoDecision(db: Db, token: UndoToken): Promise<void> {
   for (const [id, status] of Object.entries(token.claims)) byStatus.set(status, [...(byStatus.get(status) ?? []), id])
   for (const [status, ids] of byStatus) await db.from('engineering_claims').update({ status }).in('id', ids)
   for (const [id, prev] of Object.entries(token.alerts)) await db.from('engineering_alerts').update({ status: prev.status, summary: prev.summary }).eq('id', id)
+}
+
+const UNDO_OPEN = '<!--undo:', UNDO_CLOSE = '-->'
+/** Splits a saved alert summary into what happened, the recorded decision, and the hidden data that lets a decision be reopened. */
+export function splitSummary(summary: string): { text: string; decision: string | null; undo: UndoToken | null } {
+  let undo: UndoToken | null = null
+  const i = summary.indexOf(UNDO_OPEN)
+  let rest = summary
+  if (i >= 0) {
+    const j = summary.indexOf(UNDO_CLOSE, i)
+    try { undo = JSON.parse(summary.slice(i + UNDO_OPEN.length, j < 0 ? undefined : j)) as UndoToken } catch { undo = null }
+    rest = summary.slice(0, i).trimEnd()
+  }
+  const k = rest.indexOf('Decision (')
+  return k < 0 ? { text: rest, decision: null, undo } : { text: rest.slice(0, k).trimEnd(), decision: rest.slice(k).trim(), undo }
+}
+
+/** Puts a decided conflict back in the "to decide" list, with the values as they were before. */
+export async function reopenDecision(db: Db, alert: { id: string; summary: string }): Promise<void> {
+  const { text, undo } = splitSummary(alert.summary)
+  if (undo) { await undoDecision(db, undo); return }
+  const { error } = await db.from('engineering_alerts').update({ status: 'open', summary: text }).eq('id', alert.id)
+  if (error) throw new Error(error.message)
 }
