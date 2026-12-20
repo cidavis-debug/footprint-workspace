@@ -1,5 +1,6 @@
-import { ChevronRight, Plus } from 'lucide-react'
+import { ChevronRight, Plus, Trash2 } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import './share-dialog.css'
 import { ancestorIds, buildTree, type TreeNode, type WsNode } from '@/lib/workspace-tree'
 
@@ -8,6 +9,8 @@ type Props = {
   value: string
   onChange: (id: string) => void
   onCreate?: (name: string, parentId: string | null) => Promise<void>
+  /** Deletes a workspace and everything inside it. Offered only on workspaces I own. */
+  onDelete?: (id: string) => Promise<void>
   busy?: boolean
 }
 
@@ -17,10 +20,14 @@ const readExpanded = (): Set<string> => {
 }
 
 /** Expandable tree of workspaces, any depth. Each branch opens and closes on its own; the active workspace's branch is always revealed. */
-export function WorkspaceTree({ workspaces, value, onChange, onCreate, busy }: Props) {
+const countBelow = (n: TreeNode): number => n.children.reduce((t, c) => t + 1 + countBelow(c), 0)
+
+export function WorkspaceTree({ workspaces, value, onChange, onCreate, onDelete, busy }: Props) {
   const [expanded, setExpanded] = useState<Set<string>>(readExpanded)
   const [adding, setAdding] = useState<string | null>(null)
   const [name, setName] = useState('')
+  const [confirming, setConfirming] = useState<TreeNode | null>(null)
+  const [deleting, setDeleting] = useState(false)
   const rootRef = useRef<HTMLUListElement>(null)
   const tree = useMemo(() => buildTree(workspaces), [workspaces])
   const own = tree.filter(n => !n.shared), shared = tree.filter(n => n.shared)
@@ -50,6 +57,7 @@ export function WorkspaceTree({ workspaces, value, onChange, onCreate, busy }: P
   const renderNode = (n: TreeNode): ReactNode => {
     const hasKids = n.children.length > 0
     const isOpen = expanded.has(n.id)
+    const canDelete = !!onDelete && !n.shared && n.role !== 'viewer' && n.role !== 'editor' && (n.parent_id !== null || own.length > 1)
     const canAdd = !!onCreate && n.role !== 'viewer'
     const childLevel = 'sub-workspace'
     return <li key={n.id} role="treeitem" aria-level={n.depth} aria-selected={value === n.id} aria-expanded={hasKids ? isOpen : undefined} className="ax-ws-node">
@@ -58,6 +66,7 @@ export function WorkspaceTree({ workspaces, value, onChange, onCreate, busy }: P
           ? <button type="button" className="ax-ws-chev" data-open={isOpen} aria-label={`${isOpen ? 'Collapse' : 'Expand'} ${n.name}`} aria-expanded={isOpen} onClick={() => toggle(n.id)}><ChevronRight size={14} aria-hidden="true" /></button>
           : <span className="ax-ws-chev ax-ws-chev-space" aria-hidden="true" />}
         <button type="button" className="ax-ws-item" data-active={value === n.id} aria-current={value === n.id ? 'true' : undefined} onClick={() => onChange(n.id)}>{n.name}</button>
+        {canDelete && <button type="button" className="ax-ws-add ax-ws-del" aria-label={`Delete ${n.name}`} onClick={() => setConfirming(n)}><Trash2 size={14} aria-hidden="true" /></button>}
         {canAdd && <button type="button" className="ax-ws-add" aria-label={`Add ${childLevel} to ${n.name}`} aria-expanded={adding === n.id} onClick={() => { setName(''); setAdding(a => a === n.id ? null : n.id); if (hasKids) open([n.id]) }}><Plus size={14} aria-hidden="true" /></button>}
       </div>
       {adding === n.id && <form className="ax-newform ax-newform-nested" onSubmit={e => { e.preventDefault(); void submit(n.id) }}>
@@ -70,9 +79,28 @@ export function WorkspaceTree({ workspaces, value, onChange, onCreate, busy }: P
     </li>
   }
 
-  return <ul ref={rootRef} className="ax-ws" role="tree" aria-label="Workspaces">
-    {own.map(renderNode)}
-    {shared.length > 0 && <li role="presentation" className="ax-ws-heading">Shared with you</li>}
-    {shared.map(renderNode)}
-  </ul>
+  const confirmDelete = async () => {
+    if (!confirming || !onDelete) return
+    setDeleting(true)
+    try { await onDelete(confirming.id) } finally { setDeleting(false); setConfirming(null) }
+  }
+  const below = confirming ? countBelow(confirming) : 0
+
+  return <>
+    <ul ref={rootRef} className="ax-ws" role="tree" aria-label="Workspaces">
+      {own.map(renderNode)}
+      {shared.length > 0 && <li role="presentation" className="ax-ws-heading">Shared with you</li>}
+      {shared.map(renderNode)}
+    </ul>
+    {confirming && createPortal(<div className="sh-scrim" onMouseDown={e => { if (e.target === e.currentTarget && !deleting) setConfirming(null) }} onKeyDown={e => { if (e.key === 'Escape' && !deleting) setConfirming(null) }}>
+      <div className="sh-card" role="alertdialog" aria-modal="true" aria-labelledby="ws-del-title" aria-describedby="ws-del-body" style={{ width: 'min(420px, 100%)' }}>
+        <h2 id="ws-del-title" style={{ margin: 0, fontSize: 18, overflowWrap: 'anywhere' }}>Delete “{confirming.name}”?</h2>
+        <p id="ws-del-body" className="sh-note">This permanently deletes the workspace{below ? `, its ${below} sub-workspace${below === 1 ? '' : 's'},` : ''} and every source, claim, alert and chat in {below ? 'them' : 'it'}. It cannot be undone.</p>
+        <div className="sh-invite" style={{ justifyContent: 'flex-end' }}>
+          <button type="button" style={{ background: '#fff', color: '#12151b' }} disabled={deleting} onClick={() => setConfirming(null)} autoFocus>Cancel</button>
+          <button type="button" style={{ background: '#b3261e', borderColor: '#b3261e' }} disabled={deleting} onClick={() => void confirmDelete()}>{deleting ? 'Deleting…' : 'Delete'}</button>
+        </div>
+      </div>
+    </div>, document.body)}
+  </>
 }

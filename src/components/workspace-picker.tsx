@@ -11,11 +11,12 @@ type Props = {
   value: string
   onChange: (id: string) => void
   onCreate?: (name: string, parentId: string | null) => Promise<void>
+  onDelete?: (id: string) => Promise<void>
   busy?: boolean
 }
 
 /** Compact workspace picker for narrow screens: the same three-level tree as the sidebar, in a dropdown. */
-export function WorkspacePicker({ workspaces, value, onChange, onCreate, busy }: Props) {
+export function WorkspacePicker({ workspaces, value, onChange, onCreate, onDelete, busy }: Props) {
   const [open, setOpen] = useState(false)
   const [newMain, setNewMain] = useState('')
   const rootRef = useRef<HTMLDivElement>(null)
@@ -24,7 +25,7 @@ export function WorkspacePicker({ workspaces, value, onChange, onCreate, busy }:
 
   useEffect(() => {
     if (!open) return
-    const onDoc = (e: MouseEvent) => { if (rootRef.current && !rootRef.current.contains(e.target as Node)) setOpen(false) }
+    const onDoc = (e: MouseEvent) => { if (rootRef.current && !rootRef.current.contains(e.target as Node) && !(e.target as Element).closest?.('[role="alertdialog"]')) setOpen(false) }
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false) }
     document.addEventListener('mousedown', onDoc)
     document.addEventListener('keydown', onKey)
@@ -45,7 +46,7 @@ export function WorkspacePicker({ workspaces, value, onChange, onCreate, busy }:
       </Button>
       {open && (
         <div className="ax-picker-panel absolute right-0 top-full z-50 mt-2 rounded-panel border bg-card p-2 shadow-floating">
-          <WorkspaceTree workspaces={workspaces} value={value} onChange={id => { onChange(id); setOpen(false) }} {...(onCreate ? { onCreate } : {})} {...(busy !== undefined ? { busy } : {})} />
+          <WorkspaceTree workspaces={workspaces} value={value} onChange={id => { onChange(id); setOpen(false) }} {...(onCreate ? { onCreate } : {})} {...(onDelete ? { onDelete } : {})} {...(busy !== undefined ? { busy } : {})} />
           {onCreate && <form className="mt-2 flex gap-1 border-t pt-2" onSubmit={e => { e.preventDefault(); void create() }}>
             <Input aria-label="New workspace name" placeholder="New workspace…" value={newMain} onChange={e => setNewMain(e.target.value)} />
             <Button type="submit" variant="quiet" size="sm" disabled={busy} aria-label="Create workspace"><Plus className="fp-icon" /></Button>
