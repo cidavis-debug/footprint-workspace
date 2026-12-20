@@ -568,3 +568,12 @@ button.ax-ws-chev:hover { background: rgba(18, 21, 27, .07); color: var(--ink); 
 
 .ax-kept { margin: 0; font-size: 11px; color: #6c757d; }
 .ax[data-mode="radar"] .radar-main { padding-bottom: 24px; }
+
+/* ===== Layout fixes ===== */
+.ax-src-head .ax-menu { position: relative; top: auto; left: auto; margin-top: 6px; width: 100%; }
+.ax-toasts { left: 50%; transform: translateX(-50%); bottom: 20px; }
+@media (max-width: 480px) {
+  .ax-mode { padding: 9px 8px; gap: 4px; font-size: 13px; }
+  .ax-mode svg { display: none; }
+  .ax-badge { margin-left: 4px; min-width: 16px; padding: 0 4px; font-size: 10px; line-height: 16px; }
+}
