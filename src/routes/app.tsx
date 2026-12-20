@@ -36,6 +36,7 @@ import { DEMO_LIMIT_MESSAGE, takeDemoQuestion } from '@/lib/demo-state'
 import { askWithRetry } from '@/lib/ask-retry'
 import { useWorkspaceAccess, withAccess } from '@/lib/sharing'
 import { ShareDialog } from '@/components/share-dialog'
+import { ConnectSources } from '@/components/connect-sources'
 
 type BatchState = 'waiting' | 'working' | 'added' | 'skipped' | 'failed'
 type Workspace = WorkspaceNode
@@ -118,6 +119,7 @@ function Workspace() {
   const myRole = access?.get(activeWorkspace)?.role
   const canEdit = myRole !== 'viewer'
   const [shareOpen, setShareOpen] = useState(false)
+  const [connectOpen, setConnectOpen] = useState(false)
   useEffect(() => { setShareOpen(false); setLinkOpen(false) }, [activeWorkspace])
   const mainRef = useRef<HTMLElement>(null)
   const dockRef = useRef<HTMLDivElement>(null)
@@ -469,6 +471,15 @@ ${r.text}`), aiRead: true }
     setNotice(`Workspace “${name}” created.`)
   }
 
+  /** Creates a folder (workspace) for the import flow without switching to it. */
+  const createFolder = async (name: string, parentId: string | null): Promise<string | null> => {
+    if (!user) return null
+    const { data, error } = await supabase.from('workspaces').insert({ owner_id: user.id, name, parent_id: parentId }).select('id, name, parent_id').single()
+    if (error) { setNotice(`Could not create folder: ${error.message}`); return null }
+    setWorkspaces(w => [...w, data])
+    return data.id
+  }
+
   const statusLine = dataLoading ? 'Loading your workspace…' : workspaces.length > 0 ? `Answering from “${workspaces.find(w => w.id === activeWorkspace)?.name ?? 'Personal'}” sources.` : 'Create a workspace to bring your team’s sources together.'
   const isLink = (t: string) => t === 'link' || t === 'url'
   const listLoading = dataLoading || (!!activeWorkspace && loadedFor !== activeWorkspace)
@@ -481,6 +492,7 @@ ${r.text}`), aiRead: true }
         {menu === 'add' && <div className="ax-menu" role="menu">
           <button type="button" role="menuitem" onClick={() => { setMenu(null); openUpload() }}><FilePlus2 size={15} aria-hidden="true" /> Upload file<span className="lp-mono">PDF · DOCX · PPTX · XLSX · CSV · JSON · VTT · MD · TXT · IMG</span></button>
           <button type="button" role="menuitem" onClick={() => { setMenu(null); setLinkOpen(true) }}><Link2 size={15} aria-hidden="true" /> Add link<span className="lp-mono">web page</span></button>
+          <button type="button" role="menuitem" onClick={() => { setMenu(null); setConnectOpen(true) }}><Users size={15} aria-hidden="true" /> Connect sources<span className="lp-mono">connectors · ingest output</span></button>
           <p className="ax-menu-note" role="note">{AI_NOTICE}</p>
         </div>}
       </div>}
@@ -618,6 +630,7 @@ ${r.text}`), aiRead: true }
     </main>
     <input ref={fileInput} type="file" hidden accept={ACCEPT_ATTR} multiple onChange={e => { const fs = Array.from(e.target.files ?? []); e.target.value = ''; if (fs.length) void uploadFiles(fs) }} />
     <SourcePreview sourceId={previewId} highlight={previewHighlight} onClose={() => { setPreviewId(null); setPreviewHighlight(null) }} />
+    {connectOpen && <ConnectSources workspaces={workspaces} rootId={null} createFolder={createFolder} onClose={() => setConnectOpen(false)} />}
     {shareOpen && myRole && <ShareDialog workspaceId={activeWorkspace} workspaceName={workspaces.find(w => w.id === activeWorkspace)?.name ?? 'Workspace'} userId={user.id} role={myRole} onClose={closeShare} onLeft={() => window.location.assign('/app')} />}
     <SourceEvidenceDrawer source={evidence?.source ?? null} claims={evidence?.claims ?? []} quote={evidence?.quote} location={evidence?.location ?? null} passage={evidence?.passage ?? null} onViewFull={(id, h) => { setEvidence(null); setPreviewHighlight(h); setPreviewId(id) }} onClose={() => setEvidence(null)} />
   </AppShell>
