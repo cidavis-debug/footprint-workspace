@@ -74,7 +74,7 @@ export function supabaseConnections(workspaceId: string): ConnectionsApi {
         if (!blob) continue
         const src = sources.find(s => s.id === f.source_id)
         // A picked folder becomes a workspace of the same name; a single picked file stays in the open workspace.
-        const relDir = [src && src.kind === 'gmail-msg' ? 'Gmail' : src && src.kind !== 'file' ? src.name : '', f.path].filter(Boolean).join('/')
+        const relDir = src?.kind.startsWith('gmail') ? '' : [src && src.kind !== 'file' ? src.name : '', f.path].filter(Boolean).join('/')
         out.push(Object.assign(new File([blob], f.name, { type: blob.type }), { relDir }))
       }
       return out
