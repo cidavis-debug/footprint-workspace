@@ -32,3 +32,5 @@
 .sh-join h1 { font-size: 30px; line-height: 1.2; overflow-wrap: anywhere; }
 .sh-join p { margin: 12px 0; }
 .ax-chat-bar .ax-chat-tool { white-space: nowrap; }
+
+.sh-linkbtn { display: inline-flex; align-items: center; height: 36px; padding: 0 12px; border-radius: 10px; background: #12151b; color: #fff; font-size: 13px; text-decoration: none; }

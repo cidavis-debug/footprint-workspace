@@ -23,3 +23,23 @@ describe('ConnectSources', () => {
     await screen.findByText(/Expected a list of records/)
   })
 })
+
+describe('ConnectSources connections', () => {
+  const api = (over: object = {}) => ({
+    list: async () => ({ configured: ['gdrive'], connections: [{ id: 'c1', provider: 'gdrive', account: 'a@x.com', status: 'needs_reauth' as const, scope: ['Specs'], lastSync: null, files: 3 }] }),
+    startUrl: (p: string) => `/connect/${p}/start`, disconnect: vi.fn(async () => {}), ...over,
+  })
+  it('shows Connect only for configured providers and lists connected accounts with status', async () => {
+    render(<ConnectSources workspaces={ws} rootId={null} createFolder={async () => null} onClose={() => {}} api={api()} />)
+    const link = await screen.findByRole('link', { name: 'Connect Google Drive' })
+    expect(link.getAttribute('href')).toBe('/connect/gdrive/start')
+    expect(screen.getAllByText('Not available yet')).toHaveLength(4)
+    expect(screen.getByText('a@x.com')).toBeTruthy(); expect(screen.getAllByText(/Sign in again/).length).toBeGreaterThan(0)
+  })
+  it('disconnects after confirmation', async () => {
+    const a = api(); vi.spyOn(window, 'confirm').mockReturnValue(true)
+    render(<ConnectSources workspaces={ws} rootId={null} createFolder={async () => null} onClose={() => {}} api={a} />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Disconnect' }))
+    await waitFor(() => expect(a.disconnect).toHaveBeenCalledWith('c1'))
+  })
+})

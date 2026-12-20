@@ -1,6 +1,7 @@
 import { X } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { CONNECTORS } from '@/lib/connectors'
+import { notWiredApi, STATUS_LABEL, type Connection, type ConnectionsApi } from '@/lib/connections'
 import { folderSegments, parseIngest, planFolders, type IngestRecord } from '@/lib/ingest-import'
 import type { WsNode } from '@/lib/workspace-tree'
 import './share-dialog.css'
@@ -12,10 +13,22 @@ type Props = {
   /** Creates a workspace without switching to it; resolves to its id, or null when it failed. */
   createFolder: (name: string, parentId: string | null) => Promise<string | null>
   onClose: () => void
+  /** Connector backend; defaults to one that reports nothing configured. */
+  api?: ConnectionsApi
 }
 
 /** Connect sources: the connector list, plus review-and-apply of ingest output (tags and suggested folders). */
-export function ConnectSources({ workspaces, rootId, createFolder, onClose }: Props) {
+export function ConnectSources({ workspaces, rootId, createFolder, onClose, api = notWiredApi }: Props) {
+  const [configured, setConfigured] = useState<string[]>([])
+  const [connections, setConnections] = useState<Connection[]>([])
+  const [connErr, setConnErr] = useState('')
+  const loadConnections = () => api.list().then(r => { setConfigured(r.configured); setConnections(r.connections) }).catch(() => setConnErr('Could not load your connections.'))
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { void loadConnections() }, [])
+  const disconnect = async (c: Connection) => {
+    if (!window.confirm(`Disconnect ${c.account}? Files already imported stay; nothing new will sync.`)) return
+    try { await api.disconnect(c.id); await loadConnections() } catch { setConnErr('Could not disconnect. Try again.') }
+  }
   const [records, setRecords] = useState<IngestRecord[] | null>(null)
   const [note, setNote] = useState('')
   const [busy, setBusy] = useState(false)
@@ -64,12 +77,22 @@ export function ConnectSources({ workspaces, rootId, createFolder, onClose }: Pr
 
       <h3>Connectors</h3>
       <ul className="sh-list">
-        {CONNECTORS.map(c => <li key={c.id}>
-          <span className="sh-who"><b>{c.name}</b><small>{c.brings}</small></span>
-          <button type="button" disabled aria-label={`${c.name}: not connected yet`}>{c.live ? 'Connect' : 'Not available yet'}</button>
-        </li>)}
+        {CONNECTORS.map(c => {
+          const mine = connections.filter(x => x.provider === c.id)
+          const ready = configured.includes(c.id)
+          return <li key={c.id}>
+            <span className="sh-who"><b>{c.name}</b><small>{c.brings}</small></span>
+            {ready
+              ? <a className="sh-linkbtn" href={api.startUrl(c.id)} aria-label={`Connect ${c.name}`}>{mine.length ? 'Add another account' : 'Connect'}</a>
+              : <button type="button" disabled aria-label={`${c.name}: not available yet`}>Not available yet</button>}
+            {mine.map(x => <div key={x.id} className="sh-who" style={{ flexBasis: '100%' }}>
+              <small><b>{x.account}</b> · {STATUS_LABEL[x.status]}{x.status === 'needs_reauth' && <> · <a href={api.startUrl(c.id)}>Sign in again</a></>} · {x.files} file{x.files === 1 ? '' : 's'}{x.lastSync ? ` · synced ${new Date(x.lastSync).toLocaleString()}` : ''}{x.scope.length ? ` · ${x.scope.join(', ')}` : ''} · <button type="button" style={{ all: 'unset', cursor: 'pointer', textDecoration: 'underline' }} onClick={() => void disconnect(x)}>Disconnect</button></small>
+            </div>)}
+          </li>
+        })}
       </ul>
-      <p className="sh-note">Connectors run in a separate service that is not wired into this app yet. Until then, bring in what a connector fetched by loading its ingest output below.</p>
+      {connErr && <p role="alert" className="sh-error">{connErr}</p>}
+      <p className="sh-note">A connector shows Connect only when the server has its credentials. Until then, bring in what a connector fetched by loading its ingest output below.</p>
 
       <h3>Import ingest output</h3>
       <input type="file" accept="application/json,.json" aria-label="Ingest output file" onChange={e => void load(e.target.files?.[0])} />
