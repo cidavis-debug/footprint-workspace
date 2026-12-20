@@ -9,7 +9,8 @@ export const supported = (n: string) => SUPPORTED.some((s) => n.toLowerCase().en
 export async function api(token: string, url: string, init: RequestInit = {}): Promise<Response> {
   for (let i = 0; i < 4; i++) {
     const r = await fetch(url, { ...init, headers: { Authorization: `Bearer ${token}`, ...(init.headers ?? {}) } });
-    if (r.status === 429 || r.status >= 500) {
+    const busy = r.status === 429 || r.status >= 500 || (r.status === 403 && /rateLimit|quota/i.test(await r.clone().text())); // Google reports rate limits as 403
+    if (busy) {
       const ra = Number(r.headers.get("Retry-After"));
       await new Promise((s) => setTimeout(s, (ra > 0 ? ra : 2 ** i) * 1000));
       continue;

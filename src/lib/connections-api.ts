@@ -8,7 +8,9 @@ const db = supabase as any
 
 const invoke = async <T,>(fn: string, body: unknown): Promise<T> => {
   const { data, error } = await supabase.functions.invoke(fn, { body: body as Record<string, unknown> })
-  if (error) throw new Error(error.message)
+  if (error) throw new Error('We could not reach the server. Check your connection and try again.')
+  const failure = (data as { error?: string } | null)?.error
+  if (failure) throw new Error(/\b(429|403)\b|rate|quota/i.test(failure) ? 'Gmail is busy right now. Wait a few seconds and try again.' : /needs_reauth|invalid_grant|token/i.test(failure) ? 'Gmail needs you to sign in again. Close this and click Sign in again.' : 'Something went wrong talking to Gmail. Try again.')
   return data as T
 }
 

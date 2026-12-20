@@ -84,10 +84,13 @@ export type MailRow = { id: string; from: string; subject: string; date: string;
 export async function messages(token: string, o: { label?: string; q?: string; page?: string }): Promise<{ items: MailRow[]; next: string }> {
   const d = await json(token, `${API}/messages?${new URLSearchParams({ maxResults: "25", ...(o.label ? { labelIds: o.label } : {}), ...(o.q ? { q: o.q } : {}), ...(o.page ? { pageToken: o.page } : {}) })}`);
   const fields = "id,snippet,internalDate,payload(headers,filename,parts(filename,parts(filename,parts(filename))))";
-  const items = await Promise.all(((d.messages ?? []) as { id: string }[]).map(async ({ id }) => {
-    const m = await json(token, `${API}/messages/${id}?format=full&fields=${encodeURIComponent(fields)}`);
-    return { id, from: header(m, "from"), subject: header(m, "subject") || "(no subject)", date: new Date(Number(m.internalDate)).toISOString(), snippet: m.snippet ?? "",
-      attachments: [...parts(m.payload)].filter((p) => p.filename).length };
-  }));
+  const ids = (d.messages ?? []) as { id: string }[], items: MailRow[] = [];
+  for (let i = 0; i < ids.length; i += 6) { // a few at a time keeps us under Gmail's per-second limit
+    items.push(...await Promise.all(ids.slice(i, i + 6).map(async ({ id }) => {
+      const m = await json(token, `${API}/messages/${id}?format=full&fields=${encodeURIComponent(fields)}`);
+      return { id, from: header(m, "from"), subject: header(m, "subject") || "(no subject)", date: new Date(Number(m.internalDate)).toISOString(), snippet: m.snippet ?? "",
+        attachments: [...parts(m.payload)].filter((p) => p.filename).length };
+    })));
+  }
   return { items, next: d.nextPageToken ?? "" };
 }

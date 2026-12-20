@@ -15,9 +15,11 @@ Deno.serve(async (req) => {
   const { data: c } = await user.from("connections").select("id, provider, account_label").eq("id", connection_id).single(); // RLS: owner only
   if (!c) return new Response("not found", { status: 404, headers: cors });
   const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+  try { // always answer with CORS headers, even on failure, so the app can show a useful message
   const t = await freshToken(admin, c.id, c.provider);
   if (mode === "messages" && c.provider === "google") return Response.json(await gmail.messages(t, { label, q, page }), { headers: cors });
   const out = c.provider === "google" ? (c.account_label.endsWith(GMAIL_TAG) ? await gmail.browse(t) : []) : c.provider === "microsoft" ? await microsoft.browse(t) : c.provider === "slack" ? await slack.browse(t)
     : c.provider === "atlassian" ? (parent ? await atlassian.browse(t, parent, kind) : await atlassian.sites(t)) : [];
   return Response.json(out, { headers: cors });
+  } catch (e) { console.error(e); return Response.json({ error: String(e instanceof Error ? e.message : e).slice(0, 200) }, { headers: cors }); }
 });
