@@ -321,10 +321,11 @@ function Workspace() {
     setBulk(''); setNotice(`${all ? 'Re-checked' : 'Analyzed'} ${todo.length} source${todo.length === 1 ? '' : 's'}. Open Radar to review any conflicts.`)
   }
 
-  const uploadFile = async (file: File, batch = false, replaceConfirmed = false): Promise<'added' | 'skipped' | 'failed'> => {
+  const uploadFile = async (file: File, batch = false, replaceConfirmed = false, targetWorkspace?: string): Promise<'added' | 'skipped' | 'failed'> => {
     if (!isSupported(file.name)) { setNotice('Supported files: PDF, Word (.docx), PowerPoint (.pptx), Excel (.xlsx), CSV/TSV, JSON (Slack export), VTT transcript, Markdown, and text.'); return 'failed' }
     if (file.size > 20 * 1024 * 1024) { setNotice('Files must be 20 MB or smaller.'); return 'failed' }
-    const workspaceId = activeWorkspace
+    const workspaceId = targetWorkspace ?? activeWorkspace
+    const inView = workspaceId === activeWorkspace // files filed into another folder are saved but not added to the list on screen
     setBusy(true); setNotice(`Checking “${file.name}”…`)
     const hash = await sha256Hex(file)
     const { data: existingRows, error: existingErr } = await supabase.from('sources').select('id, title, metadata').eq('workspace_id', workspaceId).limit(1000)
@@ -370,10 +371,11 @@ ${r.text}`), aiRead: true }
       return 'added'
     }
 
-    const { data, error } = await supabase.from('sources').insert({ workspace_id: workspaceId, collection_id: collectionId, title: file.name, source_type: 'file', file_path: path, status: 'ready', content_snippet: extracted.text.slice(0, 2000), content_text: extracted.text, metadata: { ...baseMeta, version: 1 } }).select(columns).single()
+    const { data, error } = await supabase.from('sources').insert({ workspace_id: workspaceId, collection_id: inView ? collectionId : null, title: file.name, source_type: 'file', file_path: path, status: 'ready', content_snippet: extracted.text.slice(0, 2000), content_text: extracted.text, metadata: { ...baseMeta, version: 1 } }).select(columns).single()
     setBusy(false)
     if (error) { await supabase.storage.from('sources').remove([path]); setNotice(`Could not save source: ${error.message}`); return 'failed' }
-    setSources(list => [...list, data]); setNotice(`Added “${file.name}”${longNote}.`)
+    if (inView) setSources(list => [...list, data])
+    setNotice(`Added “${file.name}”${longNote}.`)
     void analyze(data.id)
     return 'added'
   }
@@ -381,16 +383,17 @@ ${r.text}`), aiRead: true }
   // The walkthrough's button is the confirmation to replace the sample spec.
   demoUploadRef.current = file => uploadFile(file, false, true)
 
-  const uploadFiles = async (files: File[]) => {
-    if (files.length === 1) { await uploadFile(files[0]); return }
+  const uploadFiles = async (files: File[], targets?: Map<File, string>) => {
+    if (files.length === 1) { await uploadFile(files[0], false, false, targets?.get(files[0])); return }
     const seen = new Set<string>()
     const rows = files.map(f => ({ name: f.name, state: 'waiting' as BatchState }))
     setBatch(rows.map(r => ({ ...r })))
     const counts = { added: 0, skipped: 0, failed: 0 }
     for (const [i, f] of files.entries()) {
       let outcome: 'added' | 'skipped' | 'failed'
-      if (seen.has(f.name.toLowerCase())) outcome = 'skipped'
-      else { seen.add(f.name.toLowerCase()); setBatch(r => r.map((x, j) => j === i ? { ...x, state: 'working' } : x)); outcome = await uploadFile(f, true) }
+      const where = targets?.get(f) ?? activeWorkspace, dupKey = `${where}/${f.name.toLowerCase()}`
+      if (seen.has(dupKey)) outcome = 'skipped'
+      else { seen.add(dupKey); setBatch(r => r.map((x, j) => j === i ? { ...x, state: 'working' } : x)); outcome = await uploadFile(f, true, false, targets?.get(f)) }
       counts[outcome]++
       setBatch(r => r.map((x, j) => j === i ? { ...x, state: outcome } : x))
     }
@@ -446,13 +449,31 @@ ${r.text}`), aiRead: true }
 
   const openUpload = () => fileInput.current?.click()
   const openUploadFolder = () => folderInput.current?.click()
-  /** A chosen folder: every supported file inside it (subfolders included) is uploaded into this workspace. */
+  /** Where each file belongs: its folder path under the open workspace, creating missing sub-workspaces (any depth). */
+  const folderTargets = async (files: File[]): Promise<Map<File, string>> => {
+    const out = new Map<File, string>(), made = new Map<string, string>() // folder path -> workspace id
+    const childOf = (parent: string, name: string) => workspaces.find(w => w.parent_id === parent && w.name.toLowerCase() === name.toLowerCase())?.id
+    for (const f of files) {
+      const rel = (f as File & { relDir?: string }).relDir ?? f.webkitRelativePath.split('/').slice(0, -1).join('/')
+      const segs = rel.split('/').filter(Boolean)
+      let parent = activeWorkspace, key = ''
+      for (const seg of segs) {
+        key += `/${seg.toLowerCase()}`
+        let id = made.get(key) ?? childOf(parent, seg)
+        if (!id) id = (await createFolder(seg, parent)) ?? undefined
+        if (!id) break // could not create it; the file falls back to the parent folder
+        made.set(key, id); parent = id
+      }
+      out.set(f, parent)
+    }
+    return out
+  }
+  /** Files from a folder pick or a connected drive: filed into matching sub-workspaces. */
+  const importWithFolders = async (files: File[]) => { await uploadFiles(files, await folderTargets(files)) }
   const uploadFolder = async (picked: File[]) => {
     const usable = picked.filter(f => !f.name.startsWith('.') && isSupported(f.name))
     if (!usable.length) { setNotice('No supported files were found in that folder.'); return }
-    const left = picked.length - usable.length
-    if (left > 0) setNotice(`Uploading ${usable.length} file${usable.length === 1 ? '' : 's'}; ${left} unsupported or hidden file${left === 1 ? '' : 's'} left out.`)
-    await uploadFiles(usable)
+    await importWithFolders(usable)
   }
   // Drag-and-drop: dropping files on the chat or the sources panel uses the same multi-file upload path.
   const hasFiles = (e: React.DragEvent) => Array.from(e.dataTransfer?.types ?? []).includes('Files')
@@ -667,7 +688,7 @@ ${r.text}`), aiRead: true }
     <input ref={folderInput} type="file" hidden multiple aria-label="Upload folder" {...{ webkitdirectory: '' }} onChange={e => { const fs = Array.from(e.target.files ?? []); e.target.value = ''; if (fs.length) void uploadFolder(fs) }} />
     <input ref={fileInput} type="file" hidden accept={ACCEPT_ATTR} multiple onChange={e => { const fs = Array.from(e.target.files ?? []); e.target.value = ''; if (fs.length) void uploadFiles(fs) }} />
     <SourcePreview sourceId={previewId} highlight={previewHighlight} onClose={() => { setPreviewId(null); setPreviewHighlight(null) }} />
-    {connectOpen && <ConnectSources workspaces={workspaces} rootId={null} createFolder={createFolder} api={connectionsApi} onImport={uploadFiles} returned={connectReturn} onClose={() => setConnectOpen(false)} />}
+    {connectOpen && <ConnectSources workspaces={workspaces} rootId={null} createFolder={createFolder} api={connectionsApi} onImport={importWithFolders} returned={connectReturn} onClose={() => setConnectOpen(false)} />}
     {shareOpen && myRole && <ShareDialog workspaceId={activeWorkspace} workspaceName={workspaces.find(w => w.id === activeWorkspace)?.name ?? 'Workspace'} userId={user.id} role={myRole} onClose={closeShare} onLeft={() => window.location.assign('/app')} />}
     <SourceEvidenceDrawer source={evidence?.source ?? null} claims={evidence?.claims ?? []} quote={evidence?.quote} location={evidence?.location ?? null} passage={evidence?.passage ?? null} onViewFull={(id, h) => { setEvidence(null); setPreviewHighlight(h); setPreviewId(id) }} onClose={() => setEvidence(null)} />
   </AppShell>

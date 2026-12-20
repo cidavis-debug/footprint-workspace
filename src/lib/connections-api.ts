@@ -16,8 +16,8 @@ const invoke = async <T,>(fn: string, body: unknown): Promise<T> => {
 const configuredProviders = () => String(import.meta.env['VITE_CONNECTORS'] ?? 'google').split(',').map(s => s.trim()).filter(Boolean)
 
 export function supabaseConnections(workspaceId: string): ConnectionsApi {
-  const sourcesOf = async (connectionId: string): Promise<{ id: string }[]> => {
-    const { data } = await db.from('connection_sources').select('id').eq('connection_id', connectionId).eq('enabled', true)
+  const sourcesOf = async (connectionId: string): Promise<{ id: string; name: string; kind: string }[]> => {
+    const { data } = await db.from('connection_sources').select('id, name, kind').eq('connection_id', connectionId).eq('enabled', true)
     return data ?? []
   }
   return {
@@ -51,11 +51,15 @@ export function supabaseConnections(workspaceId: string): ConnectionsApi {
         for (let more = true, rounds = 0; more && rounds < 20; rounds++) more = !!(await invoke<{ more?: boolean }>('connection-sync', { source_id: s.id })).more
       }
       if (!sources.length) return []
-      const { data: files } = await db.from('synced_files').select('name, storage_path').in('source_id', sources.map(s => s.id)).eq('removed', false)
+      const { data: files } = await db.from('synced_files').select('name, path, source_id, storage_path').in('source_id', sources.map(s => s.id)).eq('removed', false)
       const out: File[] = []
-      for (const f of (files ?? []) as { name: string; storage_path: string }[]) {
+      for (const f of (files ?? []) as { name: string; path: string; source_id: string; storage_path: string }[]) {
         const { data: blob } = await supabase.storage.from('connector-files').download(f.storage_path)
-        if (blob) out.push(new File([blob], f.name, { type: blob.type }))
+        if (!blob) continue
+        const src = sources.find(s => s.id === f.source_id)
+        // A picked folder becomes a workspace of the same name; a single picked file stays in the open workspace.
+        const relDir = [src && src.kind !== 'file' ? src.name : '', f.path].filter(Boolean).join('/')
+        out.push(Object.assign(new File([blob], f.name, { type: blob.type }), { relDir }))
       }
       return out
     },
