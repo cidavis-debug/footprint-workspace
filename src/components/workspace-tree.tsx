@@ -1,4 +1,4 @@
-import { ChevronRight, Plus, Trash2 } from 'lucide-react'
+import { ChevronRight, Pencil, Plus, Trash2 } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import './share-dialog.css'
@@ -11,6 +11,8 @@ type Props = {
   onCreate?: (name: string, parentId: string | null) => Promise<void>
   /** Deletes a workspace and everything inside it. Offered only on workspaces I own. */
   onDelete?: (id: string) => Promise<void>
+  /** Renames a workspace I own. */
+  onRename?: (id: string, name: string) => Promise<void>
   busy?: boolean
 }
 
@@ -22,11 +24,13 @@ const readExpanded = (): Set<string> => {
 /** Expandable tree of workspaces, any depth. Each branch opens and closes on its own; the active workspace's branch is always revealed. */
 const countBelow = (n: TreeNode): number => n.children.reduce((t, c) => t + 1 + countBelow(c), 0)
 
-export function WorkspaceTree({ workspaces, value, onChange, onCreate, onDelete, busy }: Props) {
+export function WorkspaceTree({ workspaces, value, onChange, onCreate, onDelete, onRename, busy }: Props) {
   const [expanded, setExpanded] = useState<Set<string>>(readExpanded)
   const [adding, setAdding] = useState<string | null>(null)
   const [name, setName] = useState('')
   const [confirming, setConfirming] = useState<TreeNode | null>(null)
+  const [renaming, setRenaming] = useState<string | null>(null)
+  const [newName, setNewName] = useState('')
   const [deleting, setDeleting] = useState(false)
   const rootRef = useRef<HTMLUListElement>(null)
   const tree = useMemo(() => buildTree(workspaces), [workspaces])
@@ -59,13 +63,19 @@ export function WorkspaceTree({ workspaces, value, onChange, onCreate, onDelete,
     const isOpen = expanded.has(n.id)
     const canDelete = !!onDelete && !n.shared && n.role !== 'viewer' && n.role !== 'editor' && (n.parent_id !== null || own.length > 1)
     const canAdd = !!onCreate && n.role !== 'viewer'
+    const canRename = !!onRename && !n.shared && n.role !== 'viewer' && n.role !== 'editor'
     const childLevel = 'sub-workspace'
     return <li key={n.id} role="treeitem" aria-level={n.depth} aria-selected={value === n.id} aria-expanded={hasKids ? isOpen : undefined} className="ax-ws-node">
       <div className="ax-ws-row" data-depth={n.depth} style={{ ["--lvl" as string]: Math.min(n.depth - 1, 10) }}>
         {hasKids
           ? <button type="button" className="ax-ws-chev" data-open={isOpen} aria-label={`${isOpen ? 'Collapse' : 'Expand'} ${n.name}`} aria-expanded={isOpen} onClick={() => toggle(n.id)}><ChevronRight size={14} aria-hidden="true" /></button>
           : <span className="ax-ws-chev ax-ws-chev-space" aria-hidden="true" />}
-        <button type="button" className="ax-ws-item" data-active={value === n.id} aria-current={value === n.id ? 'true' : undefined} onClick={() => onChange(n.id)}>{n.name}</button>
+        {renaming === n.id
+          ? <form className="ax-rename" onSubmit={e => { e.preventDefault(); void saveRename(n) }}>
+              <input aria-label={`New name for ${n.name}`} value={newName} maxLength={80} onChange={e => setNewName(e.target.value)} onKeyDown={e => { if (e.key === 'Escape') setRenaming(null) }} onBlur={() => setRenaming(null)} autoFocus onFocus={e => e.currentTarget.select()} />
+            </form>
+          : <button type="button" className="ax-ws-item" data-active={value === n.id} aria-current={value === n.id ? 'true' : undefined} onClick={() => onChange(n.id)}>{n.name}</button>}
+        {canRename && renaming !== n.id && <button type="button" className="ax-ws-add" aria-label={`Rename ${n.name}`} onClick={() => { setNewName(n.name); setRenaming(n.id) }}><Pencil size={13} aria-hidden="true" /></button>}
         {canDelete && <button type="button" className="ax-ws-add ax-ws-del" aria-label={`Delete ${n.name}`} onClick={() => setConfirming(n)}><Trash2 size={14} aria-hidden="true" /></button>}
         {canAdd && <button type="button" className="ax-ws-add" aria-label={`Add ${childLevel} to ${n.name}`} aria-expanded={adding === n.id} onClick={() => { setName(''); setAdding(a => a === n.id ? null : n.id); if (hasKids) open([n.id]) }}><Plus size={14} aria-hidden="true" /></button>}
       </div>
@@ -77,6 +87,13 @@ export function WorkspaceTree({ workspaces, value, onChange, onCreate, onDelete,
         <ul className="ax-subs" role="group">{n.children.map(renderNode)}</ul>
       </div>}
     </li>
+  }
+
+  const saveRename = async (n: TreeNode) => {
+    const trimmed = newName.trim()
+    setRenaming(null)
+    if (!trimmed || trimmed === n.name || !onRename) return
+    await onRename(n.id, trimmed)
   }
 
   const confirmDelete = async () => {

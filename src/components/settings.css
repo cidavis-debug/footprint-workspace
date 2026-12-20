@@ -52,3 +52,7 @@
 .ax-menu.ax-menu-fit { left: 0; right: 0; min-width: 0; }
 .ax-menu.ax-menu-fit button { flex-wrap: wrap; row-gap: 2px; white-space: normal; }
 .ax-menu.ax-menu-fit button span { flex-basis: 100%; margin: 0 0 0 25px; font-size: 11px; }
+
+/* Renaming a workspace in the list. */
+.ax-rename { flex: 1; min-width: 0; margin: 0; }
+.ax-rename input { width: 100%; height: 36px; padding: 0 12px; border: 1px solid rgba(18, 21, 27, .25); border-radius: 12px; background: #fff; color: inherit; font-size: 15px; }

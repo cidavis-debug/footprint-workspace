@@ -86,7 +86,6 @@ function Workspace() {
   const [linkUrl, setLinkUrl] = useState('')
   const [busy, setBusy] = useState(false)
   const [batch, setBatch] = useState<{ name: string; state: BatchState }[]>([])
-  const [collectionName, setCollectionName] = useState('')
   const [thread, setThread] = useState<{ question: string; answer: string; citations: Citation[]; pending: boolean; partial?: string | null }[]>([])
   const [asking, setAsking] = useState(false)
   const [conversationId, setConversationId] = useState<string | null>(null)
@@ -195,7 +194,6 @@ function Workspace() {
       ])
       if (cancelled) return
       setCollections(cols ?? [])
-      setCollectionName(cols?.[0]?.name ?? '')
       setSources(srcs ?? [])
       setLoadedFor(activeWorkspace)
     })()
@@ -445,14 +443,6 @@ ${r.text}`), aiRead: true }
     setSources(s => s.filter(x => x.id !== src.id)); setNotice(`Removed “${src.title}”.`)
   }
 
-  const renameCollection = async () => {
-    const name = collectionName.trim()
-    if (!collectionId || !name) return
-    const { error } = await supabase.from('collections').update({ name }).eq('id', collectionId)
-    if (error) { setNotice(`Could not rename: ${error.message}`); return }
-    setCollections(c => c.map(x => x.id === collectionId ? { ...x, name } : x)); setNotice('Collection renamed.')
-  }
-
   const openUpload = () => fileInput.current?.click()
   const openUploadFolder = () => folderInput.current?.click()
   /** Where each file belongs: its folder path under the open workspace, creating missing sub-workspaces (any depth). */
@@ -522,6 +512,12 @@ ${r.text}`), aiRead: true }
   }
 
   /** Deletes a workspace I own with everything in it: stored files first, then the row (sub-workspaces and their data cascade). */
+  const renameWorkspace = async (id: string, name: string) => {
+    const { error } = await supabase.from('workspaces').update({ name }).eq('id', id)
+    if (error) { setNotice(`Could not rename: ${error.message}`); return }
+    setWorkspaces(w => w.map(x => x.id === id ? { ...x, name } : x)); setNotice('Workspace renamed.')
+  }
+
   const deleteWorkspace = async (id: string) => {
     if (!user) return
     const doomed = new Set<string>([id])
@@ -618,10 +614,6 @@ ${r.text}`), aiRead: true }
     {canEdit && <details className="ax-manage">
       <summary><SlidersHorizontal size={14} aria-hidden="true" /> Manage<ChevronRight size={14} className="ax-chev" aria-hidden="true" /></summary>
       <div className="ax-manage-body">
-        {collectionId && <form className="ax-inline ax-collection" onSubmit={e => { e.preventDefault(); void renameCollection() }}>
-          <label><span className="lp-mono">Collection name</span><Input aria-label="Collection name" value={collectionName} onChange={e => setCollectionName(e.target.value)} /></label>
-          <Button type="submit" variant="ghost" size="sm">Rename</Button>
-        </form>}
         <button type="button" className="ax-wide" onClick={() => void analyzeExisting()} disabled={!!bulk}><Sparkles size={15} aria-hidden="true" /> Analyze existing sources</button>
         <button type="button" className="ax-wide" onClick={() => void analyzeExisting(true)} disabled={!!bulk}><RotateCw size={15} aria-hidden="true" /> Re-check all sources for conflicts</button>
         {bulk && <span role="status" className="lp-mono ax-note ax-busy">{bulk}</span>}
@@ -629,7 +621,7 @@ ${r.text}`), aiRead: true }
     </details>}
   </aside>
 
-  return <AppShell workspaces={withAccess(workspaces, access)} value={activeWorkspace} onChange={setActiveWorkspace} onCreate={createWorkspace} onDelete={deleteWorkspace} busy={busy} mode="ask" email={user.email ?? null} loading={dataLoading} onSources={() => setSourcesOpen(o => !o)} onSignOut={signOut} right={sourcesPanel} rightOpen={sourcesOpen} onRightClose={() => setSourcesOpen(false)} rightCollapsed={rightCollapsed} onToggleRight={() => setRightCollapsed(c => !c)}>
+  return <AppShell workspaces={withAccess(workspaces, access)} value={activeWorkspace} onChange={setActiveWorkspace} onCreate={createWorkspace} onDelete={deleteWorkspace} onRename={renameWorkspace} busy={busy} mode="ask" email={user.email ?? null} loading={dataLoading} onSources={() => setSourcesOpen(o => !o)} onSignOut={signOut} right={sourcesPanel} rightOpen={sourcesOpen} onRightClose={() => setSourcesOpen(false)} rightCollapsed={rightCollapsed} onToggleRight={() => setRightCollapsed(c => !c)}>
     <main className="ax-chat" ref={mainRef} data-dragging={dragging} {...dropProps}>
       {dragging && canEdit && <div className="ax-dropzone" aria-hidden="true"><span>Drop files to add them to this workspace</span></div>}
       <div className="ax-chat-bar">

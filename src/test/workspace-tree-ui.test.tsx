@@ -14,6 +14,15 @@ const ws: WsNode[] = [
 describe('WorkspaceTree', () => {
   beforeEach(() => { localStorage.clear() })
 
+  it('renames a workspace I own from the list', () => {
+    const onRename = vi.fn(async () => {})
+    render(<WorkspaceTree workspaces={ws} value="e" onChange={() => {}} onRename={onRename} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Rename Test Campaign' }))
+    fireEvent.change(screen.getByLabelText('New name for Test Campaign'), { target: { value: 'Flight Tests' } })
+    fireEvent.submit(screen.getByLabelText('New name for Test Campaign').closest('form')!)
+    expect(onRename).toHaveBeenCalledWith('e', 'Flight Tests')
+  })
+
   it('shows three levels as a tree and expands or collapses each branch independently', () => {
     render(<WorkspaceTree workspaces={ws} value="e" onChange={() => {}} />)
     const item = (name: string) => screen.getByText(name).closest('[role="treeitem"]')!
