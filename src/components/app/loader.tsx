@@ -48,7 +48,7 @@ export function AppSkeleton({ view = 'ask', label }: { view?: 'ask' | 'radar' | 
     <div className="fl-top" aria-hidden="true"><span className="fl-brand"><img src="/footprint-logo.png" alt="" width={14} height={30} />Footprint AI</span><span className="fl-modes"><i data-on={view === 'ask'} /><i data-on={view === 'radar'} /></span><span /></div>
     <div className="fl-panel fl-left" aria-hidden="true"><span className="fl-head" />{[68, 84, 56, 72].map((w, i) => <span key={i} className="fl-row"><i style={{ width: `${w}%` }} /></span>)}</div>
     <div className="fl-center">
-      <div role="status"><LoaderCard kicker={view === 'radar' ? 'Engineering Change Radar' : 'Ask mode'} title={label}><SteelBar /></LoaderCard></div>
+      <div role="status"><LoaderCard kicker={view === 'radar' ? 'Needs attention' : 'Ask mode'} title={label}><SteelBar /></LoaderCard></div>
       {view === 'radar' && <div className="fl-alerts" aria-hidden="true">{[0, 1].map(i => <span key={i} className="fl-alert"><Lines widths={['22%', '70%', '94%', '82%']} /></span>)}</div>}
     </div>
     {view === 'ask' && <div className="fl-panel fl-right" aria-hidden="true"><span className="fl-head" />{[80, 62, 74, 55, 68].map((w, i) => <span key={i} className="fl-row"><b /><i style={{ width: `${w}%` }} /></span>)}</div>}
@@ -58,7 +58,7 @@ export function AppSkeleton({ view = 'ask', label }: { view?: 'ask' | 'radar' | 
 /** The router's wait while a page is still being checked or fetched: shaped like the page being opened. */
 export function RoutePending() {
   const path = useRouterState({ select: s => s.location.pathname })
-  if (path.startsWith('/radar')) return <AppSkeleton view="radar" label="Opening Radar…" />
+  if (path.startsWith('/radar')) return <AppSkeleton view="radar" label="Opening your workspace…" />
   if (path.startsWith('/app')) return <AppSkeleton label="Opening your workspace…" />
   return <AppSkeleton view="page" label="One moment…" />
 }

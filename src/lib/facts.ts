@@ -73,7 +73,8 @@ export function buildFacts(claims: EngineeringClaim[], sources: EngineeringSourc
     const state: FactState = values.length > 1 ? 'disagree' : files.size > 1 ? 'agreed' : 'single'
     const current = values.length === 1
       ? { text: values[0]!.text, side: values[0]!.sides[0]!, reason: state === 'agreed' ? `${files.size} files agree.` : `Only found in ${values[0]!.sides[0]!.source?.title ?? 'one file'}.` }
-      : suggestTruth(values)
+      // A disagreement is never settled by a guess: only a value someone approved counts as current.
+      : (() => { const ok = values.filter(v => v.sides.some(x => x.claim.status === 'approved')); const t = ok.length === 1 ? ok[0]! : null; const side = t?.sides.find(x => x.claim.status === 'approved'); return t && side ? { text: t.text, side, reason: `${side.source?.title ?? 'A file'} is approved.` } : null })()
     facts.push({
       id, subject: lead.subject, attribute: lead.attribute, type: lead.type,
       areas: [...new Set(cs.flatMap(c => c.affected_systems ?? []))], values, state,

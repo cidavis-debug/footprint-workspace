@@ -358,7 +358,7 @@ function Workspace() {
     const todo = sources.filter(s => s.status === 'ready' && (all || s.engineering_analysis_status !== 'complete'))
     if (!todo.length) { setNotice('Everything is already checked.'); return }
     for (const [i, s] of todo.entries()) { setBulk(`Checking ${i + 1} of ${todo.length}…`); await analyze(s.id) }
-    setBulk(''); setNotice(`${all ? 'Re-checked' : 'Analyzed'} ${todo.length} source${todo.length === 1 ? '' : 's'}. Open Radar to review any conflicts.`)
+    setBulk(''); setNotice(`${all ? 'Re-checked' : 'Analyzed'} ${todo.length} source${todo.length === 1 ? '' : 's'}. Open Needs attention to review any conflicts.`)
   }
 
   const uploadFile = async (file: File, batch = false, replaceConfirmed = false, targetWorkspace?: string): Promise<'added' | 'skipped' | 'failed'> => {
@@ -431,7 +431,7 @@ ${r.text}`), aiRead: true }
     const { data } = await supabase.from('sources').select('engineering_analysis_status').eq('id', o.newId).maybeSingle()
     if (data?.engineering_analysis_status !== 'complete') return
     const line = await recordRevision(supabase, { workspaceId, ...o })
-    setNotice(`“${o.newTitle}” replaces “${o.oldTitle}”: ${line} Open Radar for details.`); setAlertKey(k => k + 1)
+    setNotice(`“${o.newTitle}” replaces “${o.oldTitle}”: ${line} Open Needs attention for details.`); setAlertKey(k => k + 1)
   }
   /** A new file may be the next version of one already here: link it (sure) or ask (unsure), before the conflict check runs. */
   const handleNewFile = async (newId: string, title: string, text: string, existing: { id: string; title: string; metadata: unknown }[], workspaceId: string, inView: boolean) => {
@@ -771,7 +771,7 @@ ${r.text}`), aiRead: true }
             {!listLoading && sources.length === 0 && activeWorkspace && canEdit && <ol className="ax-onboard" aria-label="Getting started">
               <li><b>Add your files</b><span>Upload PDFs, decks, spreadsheets, notes or exports, or add a link.</span><span className="ax-onboard-actions"><button type="button" className="ax-wide" onClick={openUpload}><FilePlus2 size={15} aria-hidden="true" /> Upload files</button><button type="button" className="ax-wide" onClick={openLink}><Link2 size={15} aria-hidden="true" /> Add a link</button></span></li>
               <li><b>Ask</b><span>Ask a question. Answers cite the sources they used.</span></li>
-              <li><b>Check Radar</b><span>Review conflicts Footprint finds between your documents.</span></li>
+              <li><b>Check Needs attention</b><span>Review conflicts Footprint finds between your documents.</span></li>
             </ol>}
           </div>}
           {thread.map((m, i) => <article key={i} className="ax-turn" ref={i === thread.length - 1 ? lastTurn : undefined} aria-label={`Question ${i + 1}`}>

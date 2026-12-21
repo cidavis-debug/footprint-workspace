@@ -20,6 +20,12 @@ describe('buildFacts', () => {
     expect(f).toHaveLength(1)
     expect(f[0]!.alerts).toHaveLength(1)
   })
+  it('never guesses the current value of a disagreement, only an approved one counts', () => {
+    const open = buildFacts([claim('c1', 's1', 'Bus', '24'), claim('c2', 's2', 'Bus', '12')], [src('s1'), src('s2', { updated_at: '2026-12-09T00:00:00Z' })], [])
+    expect(open[0]).toMatchObject({ state: 'disagree', current: null })
+    const decided = buildFacts([claim('c1', 's1', 'Bus', '24', { status: 'approved' }), claim('c2', 's2', 'Bus', '12')], [src('s1'), src('s2')], [])
+    expect(decided[0]!.current).toMatchObject({ text: '24 V' })
+  })
   it('says files agree when values match', () => {
     const f = buildFacts([claim('c1', 's1', 'Bus', '24'), claim('c2', 's2', 'Bus', '24.0')], [src('s1'), src('s2')], [])
     expect(f[0]).toMatchObject({ state: 'agreed', current: { text: '24 V' } })

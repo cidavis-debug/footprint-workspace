@@ -54,10 +54,18 @@ function useMediaQuery(query: string) {
 }
 
 /** Authenticated frame: workspaces (glass, left), centre canvas, optional right panel, slate Ask/Radar switcher on top. Both side panels collapse from tabs on the screen edges. */
+/** What the previous page looked like, so moving between pages feels like one app: the frame stays still and only the orange pill slides. */
+let shellSeen = false
+let lastMode: Props['mode'] | null = null
+
 export function AppShell({ workspaces, value, onChange, onCreate, onDelete, onRename, busy, loading, mode, email, onSources, onSignOut, attention, right, rightOpen, onRightClose, rightCollapsed, onToggleRight, children }: Props) {
   const [leftCollapsed, setLeftCollapsed] = useState(() => { try { return localStorage.getItem('fp-left-collapsed') === '1' } catch { return false } })
   const toggleLeft = () => setLeftCollapsed(c => { const n = !c; try { localStorage.setItem('fp-left-collapsed', n ? '1' : '0') } catch { /* ignore */ } return n })
   const [adding, setAdding] = useState(false)
+  // The pill starts where it was on the last page and slides to where it belongs now. Everything else stays put.
+  const [pill, setPill] = useState<Props['mode']>(lastMode ?? mode)
+  const entered = useRef(shellSeen).current
+  useEffect(() => { shellSeen = true; lastMode = mode; const h = window.setTimeout(() => setPill(mode), 30); return () => window.clearTimeout(h) }, [mode])
   const [menuOpen, setMenuOpen] = useState(false)
   const [settingsTab, setSettingsTab] = useState<SettingsTab | null>(null)
   const profileRef = useRef<HTMLDivElement>(null)
@@ -104,15 +112,15 @@ export function AppShell({ workspaces, value, onChange, onCreate, onDelete, onRe
 
   if (exiting) return <LoaderScreen><div role="status"><LoaderCard kicker="Demo" title="Leaving the demo…"><p className="fl-detail">Clearing the sample project.</p><SteelBar /></LoaderCard></div></LoaderScreen>
 
-  return <div className={`ax ${right ? '' : 'ax-no-right'}`} data-mode={mode === 'design' ? 'radar' : mode} data-lc={leftCollapsed} data-rc={!!rightCollapsed} data-demo={!!demoUser}>
+  return <div className={`ax ${right ? '' : 'ax-no-right'}`} data-mode={mode === 'design' ? 'radar' : mode} data-lc={leftCollapsed} data-rc={!!rightCollapsed} data-demo={!!demoUser} data-entered={entered || undefined}>
     <div className="ax-glow" aria-hidden="true" />
     <header className="ax-top">
       <div className="ax-brandrow"><Link to="/" className="ax-brand" aria-label="Footprint AI home"><Mark size={18} /><span>Footprint AI</span></Link></div>
-      <nav className="ax-modes" data-mode={mode} aria-label="Where to go">
+      <nav className="ax-modes" data-mode={pill} aria-label="Where to go">
         <i className="ax-modes-thumb" aria-hidden="true" />
-        <Link to="/radar" search={search} className="ax-mode" data-active={mode === 'radar'} aria-current={mode === 'radar' ? 'page' : undefined}><Radar size={16} aria-hidden="true" /> Needs attention{!!attention && <b className="ax-badge" aria-label={`${attention} waiting`}>{attention}</b>}</Link>
+        <Link to="/radar" search={search} preload="intent" className="ax-mode" data-active={mode === 'radar'} aria-current={mode === 'radar' ? 'page' : undefined}><Radar size={16} aria-hidden="true" /> Needs attention{!!attention && <b className="ax-badge" aria-label={`${attention} waiting`}>{attention}</b>}</Link>
         <Link to="/app" search={search} className="ax-mode" data-active={mode === 'ask'} aria-current={mode === 'ask' ? 'page' : undefined}><MessageSquare size={16} aria-hidden="true" /> Ask</Link>
-        <Link to="/radar" search={{ ...search, view: 'design' }} className="ax-mode" data-active={mode === 'design'} aria-current={mode === 'design' ? 'page' : undefined}><ListChecks size={16} aria-hidden="true" /> Current design</Link>
+        <Link to="/radar" search={{ ...search, view: 'design' }} preload="intent" className="ax-mode" data-active={mode === 'design'} aria-current={mode === 'design' ? 'page' : undefined}><ListChecks size={16} aria-hidden="true" /> Current design</Link>
       </nav>
       <div className="ax-account">
         <div className="ax-mobile-ws"><WorkspacePicker workspaces={workspaces} value={value} onChange={onChange} {...(onCreate ? { onCreate } : {})} {...(onDelete ? { onDelete } : {})} {...(busy !== undefined ? { busy } : {})} /></div>

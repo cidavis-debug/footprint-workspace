@@ -189,7 +189,7 @@ describe('walkthrough', () => {
     click('Back to the main one')
     expect(readDemo()?.goto).toBe('ws-1')
     click('Next')
-    click('Open Radar')
+    click('Open Needs attention')
     expect(h.navigate).toHaveBeenLastCalledWith({ to: '/radar', search: { workspace: 'ws-1' } })
     click('Next')
     expect(h.navigate).toHaveBeenLastCalledWith({ to: '/app', search: { workspace: 'ws-1', ask: 'What is the main bus voltage?' } })

@@ -685,3 +685,6 @@ button.ax-ws-chev:hover { background: rgba(18, 21, 27, .07); color: var(--ink); 
 .at-headline { margin: 10px 0 24px; }
 .at-empty { padding: 40px 0; }
 .at-details { margin-top: 36px; }
+
+/* Moving between pages: no entrance animation after the first one, so the app feels continuous. */
+.ax[data-entered] .ax-top, .ax[data-entered] .ax-left, .ax[data-entered] .ax-right, .ax[data-entered] .ax-center, .ax[data-entered] .ax-dock { animation: none; }

@@ -16,12 +16,12 @@ function Row({ fact, changes, onOpenSource, onDecide }: { fact: Fact; changes: S
     <button type="button" className="dv-main" aria-expanded={open} onClick={() => setOpen(o => !o)}>
       <ChevronRight size={14} className="ax-chev" aria-hidden="true" />
       <span className="dv-name"><b>{fact.subject}</b><i>{fact.attribute}</i></span>
-      <span className="dv-value">{fact.state === 'disagree' && !fact.current ? 'Not settled' : fact.current?.text ?? '—'}{fact.state === 'disagree' && fact.current && <em> (suggested)</em>}</span>
+      <span className="dv-value">{fact.state === 'disagree' && !fact.current ? 'Not settled' : fact.current?.text ?? '—'}{fact.state === 'disagree' && fact.current && <em> (approved)</em>}</span>
       <span className="dv-from">{from?.source ? `${from.source.title}${from.version > 1 ? ` v${from.version}` : ''}` : ''}</span>
       <span className="dv-chip" data-state={fact.state}>{fact.approved && fact.state !== 'disagree' ? 'Approved' : CHIP[fact.state]}</span>
     </button>
     {open && <div className="dv-detail">
-      {fact.current && <p className="dv-why">{fact.state === 'disagree' ? 'Suggested because: ' : ''}{fact.current.reason}</p>}
+      {fact.current && <p className="dv-why">{fact.current.reason}</p>}
       <ul className="dv-values">{fact.values.map(v => <li key={v.key}><b>{v.text}</b>{v.sides.map(s => <span key={s.claim.id}> <button type="button" className="site-link" onClick={() => s.source && onOpenSource(s.source.id, s.claim.evidence_excerpt)}>{s.source?.title ?? 'a file'}</button>{s.location ? ` (${s.location})` : ''}</span>)}</li>)}</ul>
       {fact.state === 'disagree' && fact.alerts.length > 0 && <button type="button" className="at-undo" onClick={onDecide}>Decide which is right</button>}
       {history.length > 0 && <div className="dv-history"><p className="lp-mono">History</p><ul>{history.map((h, i) => <li key={i}>{when(h.date)}: <span className="radar-old">{h.from}</span> → <span className="radar-new">{h.to}</span> in {h.file}</li>)}</ul></div>}
