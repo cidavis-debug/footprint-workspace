@@ -230,6 +230,8 @@ function Workspace() {
     return query ? sources.filter(s => s.title.toLowerCase().includes(query)) : sources
   }, [sources, search])
 
+  // Hooks stay above the early returns below: signing out flips `user` to null and React needs the same hook count on every render.
+  const connectionsApi = useMemo(() => supabaseConnections(activeWorkspace), [activeWorkspace])
   if (loading) return <AppSkeleton label="Opening your workspace…" />
   if (!user) return <Navigate to="/login" search={{ redirect: '/app' }} replace />
 
@@ -537,7 +539,6 @@ ${r.text}`), aiRead: true }
     } finally { setBusy(false) }
   }
 
-  const connectionsApi = useMemo(() => supabaseConnections(activeWorkspace), [activeWorkspace])
 
   const statusLine = dataLoading ? 'Loading your workspace…' : workspaces.length > 0 ? `Answering from “${workspaces.find(w => w.id === activeWorkspace)?.name ?? 'Personal'}” sources.` : 'Create a workspace to bring your team’s files together.'
   const isLink = (t: string) => t === 'link' || t === 'url'
