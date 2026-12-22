@@ -38,6 +38,7 @@ import { askWithRetry } from '@/lib/ask-retry'
 import { useWorkspaceAccess, withAccess } from '@/lib/sharing'
 import { ShareDialog } from '@/components/share-dialog'
 import { ConnectSources } from '@/components/connect-sources'
+import { AUTO_UPDATES } from '@/lib/features'
 import { supabaseConnections } from '@/lib/connections-api'
 import { detectRevision, isSuperseded, readRevisionMeta, revisionCandidates, type RevisionGuess } from '@/lib/version-link'
 import { keepSuperseded, linkRevision, recordRevision, undoRevision } from '@/lib/version-apply'
@@ -109,7 +110,7 @@ function Workspace() {
   // Links saved elsewhere (e.g. the browser extension) arrive as 'indexing' with no text; read them one at a time as soon as they show up.
   const autoFetched = useRef(new Set<string>())
   const linkQueue = useRef<Promise<unknown>>(Promise.resolve())
-  const loadLinkRef = useRef<((id: string) => Promise<void>) | null>(null)
+  const loadLinkRef = useRef<((id: string, check?: boolean) => Promise<void>) | null>(null)
   const [analyzing, setAnalyzing] = useState<string | null>(null)
   const [revisionAsks, setRevisionAsks] = useState<RevisionAsk[]>([])
   const [queued, setQueued] = useState<string[]>([])
@@ -150,7 +151,7 @@ function Workspace() {
   // Every file is checked for conflicts when it arrives; new files wait while their version link is settled.
   const holdAnalysis = useRef(new Set<string>()), autoChecked = useRef(new Set<string>())
   useEffect(() => {
-    if (!accessReady || !canEdit || user?.is_anonymous) return
+    if (!AUTO_UPDATES || !accessReady || !canEdit || user?.is_anonymous) return
     for (const s of sources) {
       if (s.status !== 'ready' || s.engineering_analysis_status !== 'pending' || queued.includes(s.id) || holdAnalysis.current.has(s.id) || autoChecked.current.has(s.id)) continue
       autoChecked.current.add(s.id); void analyzeRef.current?.(s.id)
@@ -181,7 +182,7 @@ function Workspace() {
     for (const s of sources) {
       if (s.source_type !== 'link' || s.status !== 'indexing' || autoFetched.current.has(s.id)) continue
       autoFetched.current.add(s.id)
-      linkQueue.current = linkQueue.current.then(() => loadLinkRef.current?.(s.id)).catch(() => undefined)
+      linkQueue.current = linkQueue.current.then(() => loadLinkRef.current?.(s.id, AUTO_UPDATES)).catch(() => undefined)
     }
   }, [sources, accessReady, canEdit])
   // Search inside the text of every source (debounced); the box above still filters source names instantly.
@@ -263,6 +264,20 @@ function Workspace() {
     return [...list].sort((a, b) => Number(isSuperseded(a.metadata)) - Number(isSuperseded(b.metadata))) // replaced versions sink to the bottom
   }, [sources, search])
 
+  const connectionsApi = useMemo(() => supabaseConnections(activeWorkspace), [activeWorkspace])
+
+  // Connected apps are caught up when the app opens (at most every 30 minutes): changed files replace the old version in place.
+  const [keptUp, setKeptUp] = useState<{ at: number; added: number } | null>(null)
+  const caughtUp = useRef(false)
+  const catchUpRef = useRef<((key: string) => Promise<void>) | null>(null)
+  useEffect(() => {
+    if (!AUTO_UPDATES || caughtUp.current || dataLoading || !activeWorkspace || !accessReady || !canEdit || !user || user.is_anonymous || busy) return
+    const key = `fp-catchup:${user.id}`
+    const last = Number(localStorage.getItem(key) ?? 0)
+    if (Date.now() - last < 30 * 60 * 1000) { setKeptUp(k => k ?? (last ? { at: last, added: 0 } : null)); return }
+    caughtUp.current = true
+    void catchUpRef.current?.(key)
+  }, [dataLoading, activeWorkspace, accessReady, canEdit, user, busy, connectionsApi])
   if (loading) return <AppSkeleton label="Opening your workspace…" />
   if (!user) return <Navigate to="/login" search={{ redirect: '/app' }} replace />
 
@@ -438,9 +453,9 @@ ${r.text}`), aiRead: true }
     const go = () => { holdAnalysis.current.delete(newId); return analyze(newId) }
     let guess: RevisionGuess = { kind: 'none' }
     try {
-      const ids = revisionCandidates(title, existing), texts = new Map<string, string>()
+      const ids = AUTO_UPDATES ? revisionCandidates(title, existing) : [], texts = new Map<string, string>()
       if (ids.length) { const { data } = await supabase.from('sources').select('id, content_text').in('id', ids); for (const r of data ?? []) if (r.content_text) texts.set(r.id, r.content_text) }
-      guess = detectRevision(title, existing, text, texts)
+      if (AUTO_UPDATES) guess = detectRevision(title, existing, text, texts)
     } catch { /* treat it as a new document */ }
     if (guess.kind === 'sure' && guess.newer) {
       const old = guess.target
@@ -499,7 +514,7 @@ ${r.text}`), aiRead: true }
   }
 
   /** Downloads the page behind a saved link, stores its text, and analyzes it when new or changed. */
-  const loadLink = async (id: string) => {
+  const loadLink = async (id: string, check = true) => {
     autoFetched.current.add(id)
     setFetchingLink(id)
     setSources(list => list.map(x => x.id === id ? { ...x, status: 'indexing' } : x))
@@ -510,7 +525,7 @@ ${r.text}`), aiRead: true }
     setFetchingLink(null)
     if (result.status !== 'ready') { setNotice(result.error ?? 'Could not read this page.'); return }
     setNotice(result.changed ? `Read “${data?.title ?? 'page'}” (${result.chars.toLocaleString()} characters).` : 'The page has not changed since it was last read.')
-    if (result.changed || data?.engineering_analysis_status !== 'complete') void analyze(id)
+    if (check && (result.changed || data?.engineering_analysis_status !== 'complete')) void analyze(id)
   }
 
   loadLinkRef.current = loadLink
@@ -631,18 +646,8 @@ ${r.text}`), aiRead: true }
     } finally { setBusy(false) }
   }
 
-  const connectionsApi = useMemo(() => supabaseConnections(activeWorkspace), [activeWorkspace])
 
-  // Connected apps are caught up when the app opens (at most every 30 minutes): changed files replace the old version in place.
-  const [keptUp, setKeptUp] = useState<{ at: number; added: number } | null>(null)
-  const caughtUp = useRef(false)
-  useEffect(() => {
-    if (caughtUp.current || dataLoading || !activeWorkspace || !accessReady || !canEdit || !user || user.is_anonymous || busy) return
-    const key = `fp-catchup:${user.id}`
-    const last = Number(localStorage.getItem(key) ?? 0)
-    if (Date.now() - last < 30 * 60 * 1000) { setKeptUp(k => k ?? (last ? { at: last, added: 0 } : null)); return }
-    caughtUp.current = true
-    void (async () => {
+    catchUpRef.current = async (key: string) => {
       let handled = 0
       try {
         const { connections } = await connectionsApi.list()
@@ -656,9 +661,7 @@ ${r.text}`), aiRead: true }
         setKeptUp({ at: Date.now(), added: handled })
         setNotice(handled > 0 ? `Caught up with your connected apps: ${handled} new or changed ${handled === 1 ? 'file' : 'files'}.` : '')
       } catch { /* a quiet failure: the Connect screen shows what needs attention */ }
-    })()
-  }, [dataLoading, activeWorkspace, accessReady, canEdit, user, busy, connectionsApi])
-
+    }
   const statusLine = dataLoading ? 'Loading your workspace…' : workspaces.length > 0 ? `Answering from “${workspaces.find(w => w.id === activeWorkspace)?.name ?? 'Personal'}” sources.` : 'Create a workspace to bring your team’s files together.'
   const isLink = (t: string) => t === 'link' || t === 'url'
   const listLoading = dataLoading || (!!activeWorkspace && loadedFor !== activeWorkspace)
@@ -736,6 +739,7 @@ ${r.text}`), aiRead: true }
     {canEdit && <details className="ax-manage">
       <summary><SlidersHorizontal size={14} aria-hidden="true" /> Manage<ChevronRight size={14} className="ax-chev" aria-hidden="true" /></summary>
       <div className="ax-manage-body">
+        {!AUTO_UPDATES && sources.some(s => s.status === 'ready' && s.engineering_analysis_status === 'pending') && <button type="button" className="ax-wide" onClick={() => void analyzeExisting()} disabled={!!bulk}><RotateCw size={15} aria-hidden="true" /> Check new files</button>}
         <button type="button" className="ax-wide" onClick={() => void analyzeExisting(true)} disabled={!!bulk}><RotateCw size={15} aria-hidden="true" /> Check all files again</button>
         {bulk && <span role="status" className="lp-mono ax-note ax-busy">{bulk}</span>}
       </div>
