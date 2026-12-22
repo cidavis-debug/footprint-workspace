@@ -662,7 +662,7 @@ ${r.text}`), aiRead: true }
         setNotice(handled > 0 ? `Caught up with your connected apps: ${handled} new or changed ${handled === 1 ? 'file' : 'files'}.` : '')
       } catch { /* a quiet failure: the Connect screen shows what needs attention */ }
     }
-  const statusLine = dataLoading ? 'Loading your workspace…' : workspaces.length > 0 ? `Answering from “${workspaces.find(w => w.id === activeWorkspace)?.name ?? 'Personal'}” sources.` : 'Create a workspace to bring your team’s files together.'
+  const statusLine = dataLoading ? 'Loading your workspace…' : workspaces.length > 0 ? `Answering from “${workspaces.find(w => w.id === activeWorkspace)?.name ?? 'Personal'}” files.` : 'Create a workspace to bring your team’s files together.'
   const isLink = (t: string) => t === 'link' || t === 'url'
   const listLoading = dataLoading || (!!activeWorkspace && loadedFor !== activeWorkspace)
   const sourcesPanel = <aside className="ax-glass ax-sources" data-dragging={dragging} aria-label="Files" {...dropProps}>
@@ -771,7 +771,7 @@ ${r.text}`), aiRead: true }
         <div className="ax-column">
           {thread.length === 0 && <div className="ax-empty-chat">
             <h1>Ask what your team knows.</h1>
-            <p>Ask across every source in this workspace. Answers cite what they used.</p>
+            <p>Ask across every file in this workspace. Answers cite what they used.</p>
             {!listLoading && sources.length === 0 && activeWorkspace && canEdit && <ol className="ax-onboard" aria-label="Getting started">
               <li><b>Add your files</b><span>Upload PDFs, decks, spreadsheets, notes or exports, or add a link.</span><span className="ax-onboard-actions"><button type="button" className="ax-wide" onClick={openUpload}><FilePlus2 size={15} aria-hidden="true" /> Upload files</button><button type="button" className="ax-wide" onClick={openLink}><Link2 size={15} aria-hidden="true" /> Add a link</button></span></li>
               <li><b>Ask</b><span>Ask a question. Answers cite the sources they used.</span></li>
@@ -816,7 +816,7 @@ ${r.text}`), aiRead: true }
     </div>
       <div className="ax-dock" ref={dockRef}>
         <div className="ax-column">
-          <PromptBar prefill={prefill} onSend={q => void ask(q)} {...(canEdit ? { onUpload: openUpload, onAddLink: openLink } : {})} asking={asking} onStop={stop} placeholder={asking ? 'Thinking…' : 'Ask your engineering sources…'} />
+          <PromptBar prefill={prefill} onSend={q => void ask(q)} {...(canEdit ? { onUpload: openUpload, onAddLink: openLink } : {})} asking={asking} onStop={stop} placeholder={asking ? 'Thinking…' : 'Ask about your team’s files…'} />
           <p className="ax-hint lp-mono ax-ai-notice">{AI_NOTICE}</p>
           <p className="ax-hint lp-mono">{statusLine} <span>{prefs.sendWith === 'enter' ? 'Shift + Enter for new line' : 'Ctrl or Cmd + Enter to send'}</span></p>
         </div>
